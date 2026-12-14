@@ -1,0 +1,102 @@
+name: Build
+
+# Push to master/main or open a PR  -> run unit tests and build a debug APK.
+# Push a tag like v1.6.1            -> run unit tests, build the *unsigned* release APK and attach it to a
+#                                      draft GitHub release. Signing is done locally: sign the APK, upload the
+#                                      signed file to the draft release, then publish the release.
+#
+# The in-app updater picks the first ".apk" asset of the latest published release that does not have
+# "unsigned" or "debug" in its name, so the signed APK should be named e.g. su-pad-1.6.1.apk.
+
+on:
+  push:
+    branches: [ master, main ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # needed to create the draft release on tags
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      - name: Unit tests
+        run: ./gradlew testDebugUnitTest
+
+      - name: Build debug APK
+        if: github.ref_type != 'tag'
+        run: ./gradlew assembleDebug
+
+      - name: Upload debug APK
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: su-pad-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Check the tag matches versionName
+        if: github.ref_type == 'tag'
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          APP_VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          echo "tag=$TAG_VERSION versionName=$APP_VERSION"
+          if [ "$TAG_VERSION" != "$APP_VERSION" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match versionName $APP_VERSION in app/build.gradle.kts"
+            exit 1
+          fi
+
+      - name: Build release APK (unsigned)
+        if: github.ref_type == 'tag'
+        run: ./gradlew assembleRelease
+
+      - name: Collect release files
+        if: github.ref_type == 'tag'
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          mkdir -p dist
+          cp app/build/outputs/apk/release/*.apk "dist/su-pad-${VERSION}-unsigned.apk"
+          if [ -f app/build/outputs/mapping/release/mapping.txt ]; then
+            gzip -c app/build/outputs/mapping/release/mapping.txt > "dist/mapping-${VERSION}.txt.gz"
+          fi
+          ls -l dist
+
+      - name: Upload release files
+        if: github.ref_type == 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: su-pad-release-unsigned
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Create draft release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          generate_release_notes: true
+          files: dist/*
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
