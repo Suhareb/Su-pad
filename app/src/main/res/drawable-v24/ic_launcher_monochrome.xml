@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Paper outline with folded corner -->
+    <path
+        android:pathData="M36,27.5 H64.4 L75.5,38.6 V77 A3.5,3.5 0 0 1 72,80.5 H36 A3.5,3.5 0 0 1 32.5,77 V31 A3.5,3.5 0 0 1 36,27.5 Z"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="3"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M64.5,27.5 V34 A4.5,4.5 0 0 0 69,38.5 H75.5"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="3"
+        android:strokeLineJoin="round" />
+    <!-- "S" -->
+    <path
+        android:pathData="M61,50 C61,44.5 47,44 47,51.5 C47,58.5 61,56.5 61,64.5 C61,72 47,71.5 47,66.5"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="4.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>
