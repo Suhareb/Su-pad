@@ -1,0 +1,32 @@
+package com.suhareb.su_pad.ui.attachments.dialog
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import com.suhareb.su_pad.data.repo.NoteRepository
+import java.time.Instant
+
+class AttachmentDialogViewModel(private val noteRepository: NoteRepository) : ViewModel() {
+
+    fun getAttachment(noteId: Long, path: String) = noteRepository.getById(noteId).map { note ->
+        note?.attachments?.find { it.path == path }
+    }
+
+    fun updateAttachmentDescription(noteId: Long, path: String, description: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val note = noteRepository.getById(noteId).first() ?: return@launch
+            noteRepository.updateNotes(
+                note.copy(
+                    attachments = note.attachments.map {
+                        if (it.path == path) it.copy(description = description)
+                        else it
+                    },
+                    modifiedDate = Instant.now().epochSecond,
+                ),
+            )
+        }
+    }
+}
