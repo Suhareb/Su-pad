@@ -42,9 +42,7 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
 
-      - name: Unit tests
-        run: ./gradlew testDebugUnitTest
-
+      # Build the debug APK first so a test problem never blocks you from getting an APK.
       - name: Build debug APK
         if: github.ref_type != 'tag'
         run: ./gradlew assembleDebug
@@ -56,6 +54,17 @@ jobs:
           name: su-pad-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+      # Robolectric downloads an Android SDK jar from Maven Central the first time tests run.
+      # Cache it, and retry once, so a flaky download does not fail the build.
+      - name: Cache Robolectric SDK jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-sdk-${{ hashFiles('gradle/libs.versions.toml') }}
+
+      - name: Unit tests
+        run: ./gradlew testDebugUnitTest || (echo "Retrying unit tests once..." && sleep 20 && ./gradlew testDebugUnitTest)
 
       - name: Check the tag matches versionName
         if: github.ref_type == 'tag'
