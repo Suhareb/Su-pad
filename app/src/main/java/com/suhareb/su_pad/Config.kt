@@ -1,0 +1,7 @@
+package com.suhareb.su_pad
+
+import kotlin.time.Duration.Companion.milliseconds
+
+object Config {
+    val RemoteUpdateDebounceTime = 500.milliseconds
+}
