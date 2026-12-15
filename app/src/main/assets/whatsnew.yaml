@@ -2,10 +2,10 @@ updates:
   - id: 8
     title: Welcome to Su-pad
     items:
-      - New app icon and a new app id (com.suhareb.su_pad)
-      - Automatic updates - Su-pad checks GitHub for new versions and can download and install them for you (Settings > Updates)
-      - Numbered and lettered lists now renumber themselves - add an item between 2 and 3 and everything after it moves down by one
-      - Automatic zip backups to a folder of your choice, daily, weekly or monthly (Settings > Backup)
+      - "New app icon and a new app id."
+      - "Automatic updates: Su-pad checks GitHub for new versions and can download and install them. Find it in Settings under Updates."
+      - "Numbered and lettered lists renumber themselves. Add an item between 2 and 3 and everything after it moves down by one."
+      - "Automatic zip backups to a folder of your choice, daily, weekly or monthly. Find it in Settings under Backup."
 
   - id: 7
     title: New Color Scheme Options
