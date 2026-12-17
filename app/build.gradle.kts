@@ -20,8 +20,8 @@ android {
         applicationId = "com.suhareb.su_pad"
         minSdk = 24
         targetSdk = 37
-        versionCode = 101
-        versionName = "1.01"
+        versionCode = 100
+        versionName = "1.00"
 
         // GitHub repository ("owner/name", must be public) that the in-app updater reads releases from.
         // Override with -PupdateRepo=owner/name
@@ -227,6 +227,9 @@ dependencies {
 
     // Yaml parsing
     implementation(libs.yamlkt)
+
+    // On-device OCR (bundled Latin model, works offline)
+    implementation(libs.mlkitTextRecognition)
 
     // Coil
     implementation(libs.coil)

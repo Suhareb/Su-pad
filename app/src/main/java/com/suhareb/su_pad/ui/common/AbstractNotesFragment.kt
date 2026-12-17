@@ -32,6 +32,9 @@ import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import com.suhareb.su_pad.R
 import com.suhareb.su_pad.data.model.Note
+import com.suhareb.su_pad.data.model.NoteColor
+import com.suhareb.su_pad.ui.utils.displayName
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.suhareb.su_pad.data.sync.core.BaseResult
 import com.suhareb.su_pad.data.sync.core.ServerNotSupported
 import com.suhareb.su_pad.data.sync.core.Unauthorized
@@ -39,6 +42,7 @@ import com.suhareb.su_pad.databinding.LayoutNoteBinding
 import com.suhareb.su_pad.preferences.LayoutMode
 import com.suhareb.su_pad.ui.common.recycler.NoteRecyclerAdapter
 import com.suhareb.su_pad.ui.common.recycler.NoteRecyclerListener
+import com.suhareb.su_pad.ui.common.recycler.PinnedSectionDecoration
 import com.suhareb.su_pad.ui.common.recycler.onBackPressedHandler
 import com.suhareb.su_pad.ui.utils.collect
 import com.suhareb.su_pad.ui.utils.liftAppBarOnScroll
@@ -207,6 +211,7 @@ abstract class AbstractNotesFragment(@LayoutRes resId: Int) : BaseFragment(resId
                     outRect.set(padding, padding, padding, padding)
                 }
             })
+            addItemDecoration(PinnedSectionDecoration(requireContext()) { if (::recyclerAdapter.isInitialized) recyclerAdapter else null })
         }
 
         // Lift app bar during scrolling
@@ -323,6 +328,17 @@ abstract class AbstractNotesFragment(@LayoutRes resId: Int) : BaseFragment(resId
         snackbar?.show()
     }
 
+    private fun showColorDialogForNotes(vararg notes: Note) {
+        val ctx = requireContext()
+        val colors = NoteColor.entries
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.action_change_color)
+            .setItems(colors.map { it.displayName(ctx) }.toTypedArray()) { _, which ->
+                activityModel.setColorNotes(colors[which], *notes)
+            }
+            .show()
+    }
+
     private fun setupSecondaryToolbar() {
         val secondaryToolbar = secondaryToolbar ?: return
         secondaryToolbar.inflateMenu(secondaryToolbarMenuRes)
@@ -370,6 +386,8 @@ abstract class AbstractNotesFragment(@LayoutRes resId: Int) : BaseFragment(resId
                     activityModel.notesToBackup = selectedNotes.toSet()
                     exportNotesLauncher.launch(null)
                 }
+                R.id.action_color_selected -> showColorDialogForNotes(*selectedNotes)
+                R.id.action_random_color_selected -> activityModel.randomColorNotes(*selectedNotes)
                 R.id.action_select_all -> {
                     selectAllNotes()
                     clearSelectionAfterAction = false

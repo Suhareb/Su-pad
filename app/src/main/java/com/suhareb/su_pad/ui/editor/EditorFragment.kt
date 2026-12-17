@@ -428,6 +428,10 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
                     shareNote(requireContext(), note)
                 }
 
+                R.id.action_note_tools -> {
+                    noteTools.show(note, if (note.isList) null else binding.editTextContent)
+                }
+
                 R.id.action_attach_file -> {
                     requestMediaLauncher.launch(null)
                 }
@@ -1270,6 +1274,17 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
         tasksAdapter.submitList(updatedTasks)
 
         model.updateTaskList(updatedTasks)
+    }
+
+    private val noteTools = NoteTools(this) { text -> insertTextAtCursor(text) }
+
+    private fun insertTextAtCursor(text: String) {
+        if (data.note?.isList == true) return
+        val edit = binding.editTextContent
+        val editable = edit.text ?: return
+        val start = edit.selectionStart.coerceAtLeast(0)
+        val end = edit.selectionEnd.coerceAtLeast(start)
+        editable.replace(start, end, text)
     }
 
     private val NoteColor.localizedName

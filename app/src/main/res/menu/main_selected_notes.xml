@@ -38,6 +38,14 @@
             android:title="@string/action_export"
             app:showAsAction="never"/>
     <item
+            android:id="@+id/action_color_selected"
+            android:title="@string/action_change_color"
+            app:showAsAction="never"/>
+    <item
+            android:id="@+id/action_random_color_selected"
+            android:title="@string/action_random_color"
+            app:showAsAction="never"/>
+    <item
             android:id="@+id/action_select_all"
             android:title="@string/action_select_all"
             app:showAsAction="never"/>

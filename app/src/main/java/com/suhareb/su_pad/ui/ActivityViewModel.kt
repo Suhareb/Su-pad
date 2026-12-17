@@ -19,6 +19,7 @@ import kotlinx.coroutines.withContext
 import me.msoul.datastore.defaultOf
 import com.suhareb.su_pad.components.MediaStorageManager
 import com.suhareb.su_pad.data.model.Note
+import com.suhareb.su_pad.data.model.NoteColor
 import com.suhareb.su_pad.data.model.Notebook
 import com.suhareb.su_pad.data.repo.NoteRepository
 import com.suhareb.su_pad.data.repo.NotebookRepository
@@ -118,6 +119,12 @@ class ActivityViewModel(
     fun compactPreviewNotes(vararg notes: Note) = update(*notes) { it.copy(isCompactPreview = true) }
 
     fun fullPreviewNotes(vararg notes: Note) = update(*notes) { it.copy(isCompactPreview = false) }
+
+    fun setColorNotes(color: NoteColor, vararg notes: Note) =
+        update(*notes) { it.copy(color = color, modifiedDate = Instant.now().epochSecond) }
+
+    fun randomColorNotes(vararg notes: Note) =
+        update(*notes) { it.copy(color = NoteColor.entries.random(), modifiedDate = Instant.now().epochSecond) }
 
     fun moveNotes(notebookId: Long?, vararg notes: Note) =
         update(*notes) { it.copy(notebookId = notebookId, modifiedDate = Instant.now().epochSecond) }

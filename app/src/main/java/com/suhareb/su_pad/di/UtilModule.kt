@@ -3,6 +3,8 @@ package com.suhareb.su_pad.di
 import org.koin.android.ext.koin.androidContext
 import org.koin.androidx.workmanager.dsl.workerOf
 import org.koin.core.module.dsl.singleOf
+import com.suhareb.su_pad.components.export.KeepImporter
+import com.suhareb.su_pad.components.export.NotesBulkExport
 import org.koin.dsl.module
 import com.suhareb.su_pad.App
 import com.suhareb.su_pad.BuildConfig
@@ -49,6 +51,8 @@ object UtilModule {
             )
         }
         singleOf(::AutoBackupManager)
+        singleOf(::KeepImporter)
+        singleOf(::NotesBulkExport)
         singleOf(::UpdateManager)
         singleOf(::ReminderManager)
         singleOf(::ConnectionManager)

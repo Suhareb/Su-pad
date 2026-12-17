@@ -39,4 +39,38 @@
     <string name="auto_backup_needs_folder">Choose a backup folder first</string>
     <string name="auto_backup_failed">Automatic backup failed</string>
     <string name="auto_backup_folder_unavailable">The backup folder is no longer accessible. Please choose it again in Settings.</string>
+
+    <!-- Round 2: note tools -->
+    <string name="note_tools_title">Note tools</string>
+    <string name="tool_copy_text">Copy as text</string>
+    <string name="tool_send_email">Send as email</string>
+    <string name="tool_export_image">Export as image</string>
+    <string name="tool_export_pdf">Export as PDF</string>
+    <string name="tool_export_docx">Export as Word (DOCX)</string>
+    <string name="tool_note_stats">Note statistics</string>
+    <string name="tool_find">Find in note</string>
+    <string name="tool_voice">Voice to text</string>
+    <string name="tool_ocr">Scan text from image</string>
+    <string name="msg_copied">Copied to clipboard</string>
+    <string name="msg_export_done">Export complete</string>
+    <string name="msg_export_failed">Export failed</string>
+    <string name="msg_no_email_app">No email app found</string>
+    <string name="msg_speech_unavailable">No speech recognition service found on this device</string>
+    <string name="msg_ocr_empty">No text found in the image</string>
+    <string name="msg_ocr_failed">Could not read the image</string>
+    <string name="find_next">Next</string>
+    <string name="find_matches">%1$d matches</string>
+    <string name="find_not_found">No matches</string>
+    <string name="stats_message">Words: %1$d\nCharacters: %2$d\nCharacters (no spaces): %3$d\nLines: %4$d\nReading time: ~%5$d min</string>
+    <string name="action_random_color">Random color</string>
+    <string name="section_pinned">Pinned</string>
+    <string name="section_others">Others</string>
+    <string name="dashboard_summary">%1$d notes · %2$d new this week</string>
+    <string name="preferences_export_markdown">Export all notes as Markdown</string>
+    <string name="preferences_export_markdown_subtext">A ZIP of .md files with title, tags, notebook, created and modified</string>
+    <string name="preferences_import_keep">Import from Google Keep</string>
+    <string name="preferences_import_keep_subtext">Pick the Takeout ZIP or a single Keep .json file</string>
+    <string name="msg_markdown_exported">Exported %1$d notes</string>
+    <string name="msg_keep_imported">Imported %1$d notes</string>
+    <string name="msg_keep_import_failed">Could not import from Keep</string>
 </resources>

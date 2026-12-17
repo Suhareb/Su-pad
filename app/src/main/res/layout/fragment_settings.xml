@@ -284,6 +284,22 @@
                     app:text="@string/preferences_auto_backup_now"
                     app:iconSrc="@drawable/ic_restore"/>
 
+                <com.suhareb.su_pad.ui.utils.views.PreferenceView
+                    android:id="@+id/setting_export_markdown"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:text="@string/preferences_export_markdown"
+                    app:subText="@string/preferences_export_markdown_subtext"
+                    app:iconSrc="@drawable/ic_export_all"/>
+
+                <com.suhareb.su_pad.ui.utils.views.PreferenceView
+                    android:id="@+id/setting_import_keep"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:text="@string/preferences_import_keep"
+                    app:subText="@string/preferences_import_keep_subtext"
+                    app:iconSrc="@drawable/ic_notes"/>
+
                 <View
                     android:layout_width="match_parent"
                     android:layout_height="1dp"

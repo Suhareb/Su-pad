@@ -3,7 +3,10 @@ package com.suhareb.su_pad.ui.settings
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatDelegate
+import com.suhareb.su_pad.components.export.KeepImporter
+import com.suhareb.su_pad.components.export.NotesBulkExport
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
@@ -73,8 +76,41 @@ class SettingsFragment : BaseFragment(resId = R.layout.fragment_settings) {
         }
     }
 
+    private val bulkExport: NotesBulkExport by inject()
+    private val keepImporter: KeepImporter by inject()
+
+    private val markdownZipLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        viewLifecycleOwner.lifecycleScope.launch {
+            val count = runCatching { bulkExport.exportMarkdownZip(uri) }.getOrDefault(-1)
+            val ctx = context ?: return@launch
+            if (count < 0) Toast.makeText(ctx, R.string.msg_export_failed, Toast.LENGTH_SHORT).show()
+            else Toast.makeText(ctx, getString(R.string.msg_markdown_exported, count), Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private val keepImportLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        viewLifecycleOwner.lifecycleScope.launch {
+            val count = runCatching { keepImporter.import(uri) }.getOrDefault(-1)
+            val ctx = context ?: return@launch
+            if (count < 0) Toast.makeText(ctx, R.string.msg_keep_import_failed, Toast.LENGTH_SHORT).show()
+            else Toast.makeText(ctx, getString(R.string.msg_keep_imported, count), Toast.LENGTH_LONG).show()
+        }
+    }
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        binding.settingExportMarkdown.setOnClickListener {
+            markdownZipLauncher.launch("su-pad_notes_markdown.zip")
+        }
+        binding.settingImportKeep.setOnClickListener {
+            keepImportLauncher.launch(arrayOf("application/zip", "application/json", "application/octet-stream"))
+        }
         setupPreferenceObservers()
         setupAutoBackupListeners()
         setupUpdateListeners()

@@ -23,6 +23,7 @@ import kotlinx.coroutines.launch
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import com.suhareb.su_pad.R
 import com.suhareb.su_pad.data.model.Attachment
+import com.suhareb.su_pad.data.model.Note
 import com.suhareb.su_pad.databinding.FragmentMainBinding
 import com.suhareb.su_pad.databinding.LayoutNoteBinding
 import com.suhareb.su_pad.preferences.LayoutMode
@@ -155,6 +156,16 @@ open class MainFragment : AbstractNotesFragment(R.layout.fragment_main) {
     override fun onNoteLongClick(noteId: Long, position: Int, viewBinding: LayoutNoteBinding): Boolean {
         showMenuForNote(position)
         return true
+    }
+
+    override fun onNotesChanged(notes: List<Note>) {
+        super.onNotesChanged(notes)
+
+        // Small dashboard: total notes and how many were created in the last 7 days.
+        val weekAgo = java.time.Instant.now().epochSecond - 7L * 24 * 3600
+        val newThisWeek = notes.count { it.creationDate >= weekAgo }
+        (activity as? androidx.appcompat.app.AppCompatActivity)?.supportActionBar?.subtitle =
+            getString(R.string.dashboard_summary, notes.size, newThisWeek)
     }
 
     override fun onSelectionChanged(selectedIds: List<Long>) {
