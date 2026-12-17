@@ -43,7 +43,7 @@ import java.util.Locale
  */
 class NoteTools(
     private val fragment: Fragment,
-    private val host: Host,
+    private val toolsHost: Host,
 ) {
     interface Host {
         fun insertText(text: String)
@@ -53,7 +53,7 @@ class NoteTools(
         fun openDrawing()
     }
 
-    private fun insertText(text: String) = host.insertText(text)
+    private fun insertText(text: String) = toolsHost.insertText(text)
 
     private var pendingWriter: ((OutputStream) -> Unit)? = null
     private var lastQuery: String = ""
@@ -88,7 +88,7 @@ class NoteTools(
         val appContext = fragment.requireContext().applicationContext
         fragment.lifecycleScope.launch {
             val name = withContext(Dispatchers.IO) { NoteFonts.saveCover(appContext, uri) }
-            if (name == null) toast(appContext, R.string.msg_cover_failed) else host.setCover(name)
+            if (name == null) toast(appContext, R.string.msg_cover_failed) else toolsHost.setCover(name)
         }
     }
 
@@ -102,14 +102,14 @@ class NoteTools(
             action(R.string.tool_export_pdf, R.drawable.ic_file) { exportPdf(note) }
             action(R.string.tool_export_docx, R.drawable.ic_file) { exportDocx(note) }
             action(R.string.tool_note_stats, R.drawable.ic_preview) { showStats(note) }
-            action(R.string.tool_draw, R.drawable.ic_brush) { host.openDrawing() }
+            action(R.string.tool_draw, R.drawable.ic_brush) { toolsHost.openDrawing() }
             action(
                 if (note.isLocked) R.string.tool_unlock_note else R.string.tool_lock_note,
                 R.drawable.ic_lock
             ) { toggleLock(note) }
             action(R.string.tool_cover_set, R.drawable.ic_photo) { coverPicker.launch("image/*") }
             if (note.coverImage != null) {
-                action(R.string.tool_cover_remove, R.drawable.ic_bin) { host.setCover(null) }
+                action(R.string.tool_cover_remove, R.drawable.ic_bin) { toolsHost.setCover(null) }
             }
             action(R.string.tool_font, R.drawable.ic_preview) { chooseFont(note) }
             if (editText != null && !note.isList) {
@@ -126,7 +126,7 @@ class NoteTools(
             toast(ctx, R.string.msg_lock_unavailable)
             return
         }
-        host.setLocked(!note.isLocked)
+        toolsHost.setLocked(!note.isLocked)
     }
 
     private fun chooseFont(note: Note) {
@@ -150,7 +150,7 @@ class NoteTools(
         MaterialAlertDialogBuilder(ctx)
             .setTitle(R.string.tool_font_size)
             .setSingleChoiceItems(labels, index) { _, which -> index = which }
-            .setPositiveButton(R.string.action_save) { _, _ -> host.setFont(style, NoteFonts.sizes[index]) }
+            .setPositiveButton(R.string.action_save) { _, _ -> toolsHost.setFont(style, NoteFonts.sizes[index]) }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
     }
