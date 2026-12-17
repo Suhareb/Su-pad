@@ -57,6 +57,7 @@ navigationCompose = "2.9.3"
 yamlkt = "0.13.0"
 
 [libraries]
+androidxBiometric = { module = "androidx.biometric:biometric", version = "1.1.0" }
 mlkitTextRecognition = { module = "com.google.mlkit:text-recognition", version = "16.0.1" }
 acra-sender-mail = { module = "ch.acra:acra-mail", version.ref = "acra" }
 acra-dialog = { module = "ch.acra:acra-dialog", version.ref = "acra" }

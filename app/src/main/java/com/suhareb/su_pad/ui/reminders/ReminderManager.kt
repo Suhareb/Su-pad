@@ -13,6 +13,7 @@ import androidx.navigation.NavDeepLinkBuilder
 import kotlinx.coroutines.flow.first
 import com.suhareb.su_pad.App
 import com.suhareb.su_pad.R
+import com.suhareb.su_pad.data.model.Recurrence
 import com.suhareb.su_pad.data.repo.NoteRepository
 import com.suhareb.su_pad.data.repo.ReminderRepository
 import com.suhareb.su_pad.ui.MainActivity
@@ -90,10 +91,15 @@ class ReminderManager(
         reminderRepository
             .getAll()
             .first()
-            .forEach { reminder ->
+            .forEach { original ->
+                var reminder = original
                 if (reminder.hasExpired()) {
-                    reminderRepository.deleteById(reminder.id)
-                    return@forEach
+                    if (reminder.recurrence == Recurrence.NONE) {
+                        reminderRepository.deleteById(reminder.id)
+                        return@forEach
+                    }
+                    reminder = reminder.copy(date = Recurrence.next(reminder.date, reminder.recurrence))
+                    reminderRepository.update(reminder)
                 }
                 schedule(reminder.id, reminder.date, reminder.noteId)
             }
@@ -104,8 +110,17 @@ class ReminderManager(
 
         var notificationTitle = ""
 
-        reminderRepository.getById(reminderId).first()?.let { notificationTitle = it.name }
-        reminderRepository.deleteById(reminderId)
+        val fired = reminderRepository.getById(reminderId).first()
+        fired?.let { notificationTitle = it.name }
+
+        if (fired != null && fired.recurrence != Recurrence.NONE) {
+            // Repeating reminder: move it to its next occurrence instead of deleting it
+            val next = Recurrence.next(fired.date, fired.recurrence)
+            reminderRepository.update(fired.copy(date = next))
+            schedule(reminderId, next, noteId)
+        } else {
+            reminderRepository.deleteById(reminderId)
+        }
 
         if (notificationTitle.isEmpty()) {
             noteRepository.getById(noteId).first()?.let { notificationTitle = it.title }

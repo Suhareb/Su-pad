@@ -25,6 +25,8 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.suhareb.su_pad.R
 import com.suhareb.su_pad.components.export.NoteExport
 import com.suhareb.su_pad.data.model.Note
+import com.suhareb.su_pad.ui.utils.NoteFonts
+import com.suhareb.su_pad.ui.utils.NoteLock
 import com.suhareb.su_pad.ui.utils.shareNote
 import com.suhareb.su_pad.ui.utils.views.BottomSheet
 import kotlinx.coroutines.Dispatchers
@@ -41,8 +43,18 @@ import java.util.Locale
  */
 class NoteTools(
     private val fragment: Fragment,
-    private val insertText: (String) -> Unit,
+    private val host: Host,
 ) {
+    interface Host {
+        fun insertText(text: String)
+        fun setLocked(locked: Boolean)
+        fun setCover(fileName: String?)
+        fun setFont(style: Int, size: Int)
+        fun openDrawing()
+    }
+
+    private fun insertText(text: String) = host.insertText(text)
+
     private var pendingWriter: ((OutputStream) -> Unit)? = null
     private var lastQuery: String = ""
 
@@ -69,6 +81,17 @@ class NoteTools(
         ActivityResultContracts.GetContent()
     ) { uri -> if (uri != null) runOcr(uri) }
 
+    private val coverPicker = fragment.registerForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val appContext = fragment.requireContext().applicationContext
+        fragment.lifecycleScope.launch {
+            val name = withContext(Dispatchers.IO) { NoteFonts.saveCover(appContext, uri) }
+            if (name == null) toast(appContext, R.string.msg_cover_failed) else host.setCover(name)
+        }
+    }
+
     fun show(note: Note, editText: EditText?) {
         val title = note.title.ifBlank { fragment.getString(R.string.indicator_untitled) }
         BottomSheet.show(title, fragment.parentFragmentManager) {
@@ -79,12 +102,57 @@ class NoteTools(
             action(R.string.tool_export_pdf, R.drawable.ic_file) { exportPdf(note) }
             action(R.string.tool_export_docx, R.drawable.ic_file) { exportDocx(note) }
             action(R.string.tool_note_stats, R.drawable.ic_preview) { showStats(note) }
+            action(R.string.tool_draw, R.drawable.ic_brush) { host.openDrawing() }
+            action(
+                if (note.isLocked) R.string.tool_unlock_note else R.string.tool_lock_note,
+                R.drawable.ic_lock
+            ) { toggleLock(note) }
+            action(R.string.tool_cover_set, R.drawable.ic_photo) { coverPicker.launch("image/*") }
+            if (note.coverImage != null) {
+                action(R.string.tool_cover_remove, R.drawable.ic_bin) { host.setCover(null) }
+            }
+            action(R.string.tool_font, R.drawable.ic_preview) { chooseFont(note) }
             if (editText != null && !note.isList) {
                 action(R.string.tool_find, R.drawable.ic_search) { findInNote(editText) }
                 action(R.string.tool_voice, R.drawable.ic_microphone) { startSpeech() }
                 action(R.string.tool_ocr, R.drawable.ic_photo) { imagePicker.launch("image/*") }
             }
         }
+    }
+
+    private fun toggleLock(note: Note) {
+        val ctx = fragment.requireContext()
+        if (!note.isLocked && !NoteLock.isAvailable(ctx)) {
+            toast(ctx, R.string.msg_lock_unavailable)
+            return
+        }
+        host.setLocked(!note.isLocked)
+    }
+
+    private fun chooseFont(note: Note) {
+        val ctx = fragment.requireContext()
+        val families = NoteFonts.familyLabels.map { ctx.getString(it) }.toTypedArray()
+        var style = note.fontStyle
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.tool_font)
+            .setSingleChoiceItems(families, style) { _, which -> style = which }
+            .setPositiveButton(R.string.find_next) { _, _ -> chooseFontSize(note, style) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun chooseFontSize(note: Note, style: Int) {
+        val ctx = fragment.requireContext()
+        val labels = NoteFonts.sizes
+            .map { if (it == 0) ctx.getString(R.string.font_size_default) else "$it sp" }
+            .toTypedArray()
+        var index = NoteFonts.sizes.indexOf(note.fontSize).coerceAtLeast(0)
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.tool_font_size)
+            .setSingleChoiceItems(labels, index) { _, which -> index = which }
+            .setPositiveButton(R.string.action_save) { _, _ -> host.setFont(style, NoteFonts.sizes[index]) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     // region sharing

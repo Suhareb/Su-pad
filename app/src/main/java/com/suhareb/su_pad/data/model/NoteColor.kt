@@ -12,5 +12,11 @@ enum class NoteColor {
     Purple,
     Pink,
     Brown,
-    Gray
+    Gray,
+    Lime,
+    Indigo,
+    Rose,
+    Mint,
+    Sand,
+    Slate
 }

@@ -228,6 +228,9 @@ dependencies {
     // Yaml parsing
     implementation(libs.yamlkt)
 
+    // Biometric / device credential prompt for locked notes
+    implementation(libs.androidxBiometric)
+
     // On-device OCR (bundled Latin model, works offline)
     implementation(libs.mlkitTextRecognition)
 

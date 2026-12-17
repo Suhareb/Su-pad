@@ -323,6 +323,16 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
             requireContext().resources.getDimension(R.dimen.app_bar_elevation)
         )
 
+        setFragmentResultListener(com.suhareb.su_pad.ui.drawing.DRAWING_CODE) { _, bundle ->
+            val name = bundle.getString(com.suhareb.su_pad.ui.drawing.DRAWING_FILE_NAME)
+                ?: return@setFragmentResultListener
+            val uri = com.suhareb.su_pad.ui.attachments.getAttachmentUri(requireContext(), name)
+                ?: return@setFragmentResultListener
+            model.insertAttachments(
+                Attachment.fromUri(requireContext(), uri).copy(description = getString(R.string.drawing_attachment_name))
+            )
+        }
+
         setFragmentResultListener(RECORD_CODE) { _, bundle ->
             val attachment = bundle.getParcelable<Attachment>(RECORDED_ATTACHMENT) ?: return@setFragmentResultListener
             model.insertAttachments(attachment)
@@ -795,6 +805,9 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
 
             isList = data.note.isList
             isNoteDeleted = data.note.isDeleted
+
+            enforceNoteLock(data.note)
+            applyNoteFont(data.note)
 
             if (isMarkdownEnabled) {
                 enableMarkdownTextWatcher()
@@ -1276,7 +1289,52 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
         model.updateTaskList(updatedTasks)
     }
 
-    private val noteTools = NoteTools(this) { text -> insertTextAtCursor(text) }
+    private val noteTools = NoteTools(this, object : NoteTools.Host {
+        override fun insertText(text: String) = insertTextAtCursor(text)
+
+        override fun setLocked(locked: Boolean) = model.setLocked(locked)
+
+        override fun setCover(fileName: String?) {
+            // Remove the previous cover file so it doesn't pile up in storage
+            com.suhareb.su_pad.ui.utils.NoteFonts.deleteCover(requireContext(), data.note?.coverImage)
+            model.setCover(fileName)
+        }
+
+        override fun setFont(style: Int, size: Int) = model.setFont(style, size)
+
+        override fun openDrawing() {
+            com.suhareb.su_pad.ui.drawing.DrawingDialog().show(parentFragmentManager, null)
+        }
+    })
+
+    private var lockPromptShown = false
+    private val baseTypefaces = mutableMapOf<android.widget.TextView, android.graphics.Typeface?>()
+
+    private fun applyNoteFont(note: Note) = with(binding) {
+        listOf(editTextTitle, editTextContent, textViewTitlePreview, textViewContentPreview).forEach { view ->
+            if (!baseTypefaces.containsKey(view)) baseTypefaces[view] = view.typeface
+            com.suhareb.su_pad.ui.utils.NoteFonts.applyToEditor(requireContext(), note, view, baseTypefaces[view])
+        }
+        if (note.fontSize > 0 && isList) tasksAdapter.setFontSize(note.fontSize.toFloat())
+    }
+
+    private fun enforceNoteLock(note: Note) {
+        if (!note.isLocked || model.isUnlocked) {
+            binding.root.visibility = View.VISIBLE
+            return
+        }
+        binding.root.visibility = View.INVISIBLE
+        if (lockPromptShown) return
+        lockPromptShown = true
+        com.suhareb.su_pad.ui.utils.NoteLock.authenticate(
+            activity = requireActivity(),
+            onSuccess = {
+                model.isUnlocked = true
+                binding.root.visibility = View.VISIBLE
+            },
+            onFail = { findNavController().navigateUp() },
+        )
+    }
 
     private fun insertTextAtCursor(text: String) {
         if (data.note?.isList == true) return
@@ -1302,6 +1360,12 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
                 NoteColor.Pink -> R.string.preferences_color_scheme_pink
                 NoteColor.Brown -> R.string.preferences_color_scheme_brown
                 NoteColor.Gray -> R.string.preferences_color_scheme_gray
+                NoteColor.Lime -> R.string.note_color_lime
+                NoteColor.Indigo -> R.string.note_color_indigo
+                NoteColor.Rose -> R.string.note_color_rose
+                NoteColor.Mint -> R.string.note_color_mint
+                NoteColor.Sand -> R.string.note_color_sand
+                NoteColor.Slate -> R.string.note_color_slate
             }
         )
 

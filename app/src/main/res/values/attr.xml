@@ -35,6 +35,12 @@
     <attr name="colorNotePink" format="color"/>
     <attr name="colorNoteBrown" format="color"/>
     <attr name="colorNoteGray" format="color"/>
+    <attr name="colorNoteLime" format="color"/>
+    <attr name="colorNoteIndigo" format="color"/>
+    <attr name="colorNoteRose" format="color"/>
+    <attr name="colorNoteMint" format="color"/>
+    <attr name="colorNoteSand" format="color"/>
+    <attr name="colorNoteSlate" format="color"/>
 
     <attr name="colorTaskDone" format="color"/>
     <attr name="colorTaskSwipe" format="color"/>

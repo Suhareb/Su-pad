@@ -31,6 +31,12 @@ fun NoteColor.resId(context: Context): Int? {
         NoteColor.Pink -> R.attr.colorNotePink
         NoteColor.Brown -> R.attr.colorNoteBrown
         NoteColor.Gray -> R.attr.colorNoteGray
+        NoteColor.Lime -> R.attr.colorNoteLime
+        NoteColor.Indigo -> R.attr.colorNoteIndigo
+        NoteColor.Rose -> R.attr.colorNoteRose
+        NoteColor.Mint -> R.attr.colorNoteMint
+        NoteColor.Sand -> R.attr.colorNoteSand
+        NoteColor.Slate -> R.attr.colorNoteSlate
         else -> R.attr.colorNoteDefault
     }
 

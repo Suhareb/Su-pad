@@ -105,6 +105,17 @@ class SettingsFragment : BaseFragment(resId = R.layout.fragment_settings) {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        binding.settingNoteFont.setOnClickListener {
+            val ctx = requireContext()
+            val labels = com.suhareb.su_pad.ui.utils.NoteFonts.familyLabels.map { getString(it) }.toTypedArray()
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+                .setTitle(R.string.preferences_note_font)
+                .setSingleChoiceItems(labels, com.suhareb.su_pad.ui.utils.NoteFonts.globalFamily(ctx)) { d, which ->
+                    com.suhareb.su_pad.ui.utils.NoteFonts.setGlobalFamily(ctx, which)
+                    d.dismiss()
+                }
+                .show()
+        }
         binding.settingExportMarkdown.setOnClickListener {
             markdownZipLauncher.launch("su-pad_notes_markdown.zip")
         }

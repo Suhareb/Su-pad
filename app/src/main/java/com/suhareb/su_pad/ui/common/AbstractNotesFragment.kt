@@ -29,6 +29,8 @@ import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.transition.MaterialElevationScale
 import io.noties.markwon.Markwon
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import org.koin.android.ext.android.inject
 import com.suhareb.su_pad.R
 import com.suhareb.su_pad.data.model.Note
@@ -83,6 +85,9 @@ abstract class AbstractNotesFragment(@LayoutRes resId: Int) : BaseFragment(resId
         }
 
     val markwon: Markwon by inject()
+
+    private val idMappingRepository: com.suhareb.su_pad.data.repo.IdMappingRepository by inject()
+    private val syncPreferenceRepository: com.suhareb.su_pad.preferences.PreferenceRepository by inject()
 
     // Bug:
     //
@@ -224,6 +229,17 @@ abstract class AbstractNotesFragment(@LayoutRes resId: Int) : BaseFragment(resId
 
         // Set up an observer to change the notes list whenever they update
         model.data.collect(viewLifecycleOwner, ::onDataChanged)
+
+        // Keep the per-note sync status icons up to date
+        viewLifecycleOwner.lifecycleScope.launch {
+            kotlinx.coroutines.flow.combine(
+                idMappingRepository.observeRemote(),
+                syncPreferenceRepository.getAll().map { it.cloudService }.distinctUntilChanged(),
+            ) { mappings, service -> mappings to service }
+                .collect { (mappings, service) ->
+                    if (::recyclerAdapter.isInitialized) recyclerAdapter.updateSyncStatuses(mappings, service)
+                }
+        }
 
         // Sync on refresh
         swipeRefreshLayout.setOnRefreshListener {

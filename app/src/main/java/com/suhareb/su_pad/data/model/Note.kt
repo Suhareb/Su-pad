@@ -45,6 +45,10 @@ data class NoteEntity(
     val notebookId: Long?,
     @PrimaryKey(autoGenerate = true)
     val id: Long,
+    val isLocked: Boolean = false,
+    val coverImage: String? = null,
+    val fontStyle: Int = 0,
+    val fontSize: Int = 0,
 )
 
 @Serializable
@@ -69,6 +73,14 @@ data class Note(
     val color: NoteColor = NoteColor.Default,
     val notebookId: Long? = null,
     val id: Long = 0L,
+    /** Requires biometric / device credential to open. */
+    val isLocked: Boolean = false,
+    /** File name inside the covers folder, or null for no cover. */
+    val coverImage: String? = null,
+    /** 0 = use the global font; otherwise an index of NoteFonts.families. */
+    val fontStyle: Int = 0,
+    /** 0 = use the default size; otherwise a size in sp. */
+    val fontSize: Int = 0,
     @Relation(
         entity = Tag::class,
         parentColumn = "id",
@@ -161,6 +173,10 @@ data class Note(
         attachments = attachments,
         color = color,
         notebookId = notebookId,
-        id = id
+        id = id,
+        isLocked = isLocked,
+        coverImage = coverImage,
+        fontStyle = fontStyle,
+        fontSize = fontSize,
     )
 }

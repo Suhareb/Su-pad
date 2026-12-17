@@ -40,6 +40,8 @@ class EditorViewModel(
 ) : ViewModel() {
 
     var inEditMode: Boolean = false
+    /** True once the user has passed the biometric/PIN check for the current locked note. */
+    var isUnlocked: Boolean = false
     var isNotInitialized = true
     var moveCheckedItems: Boolean = true
     private val noteIdFlow: MutableStateFlow<Long?> = MutableStateFlow(null)
@@ -126,6 +128,19 @@ class EditorViewModel(
             color = color,
             modifiedDate = Instant.now().epochSecond,
         )
+    }
+
+    fun setLocked(locked: Boolean) {
+        if (locked) isUnlocked = true // the user is the owner right now, don't prompt immediately
+        update { note -> note.copy(isLocked = locked, modifiedDate = Instant.now().epochSecond) }
+    }
+
+    fun setCover(fileName: String?) = update { note ->
+        note.copy(coverImage = fileName, modifiedDate = Instant.now().epochSecond)
+    }
+
+    fun setFont(style: Int, size: Int) = update { note ->
+        note.copy(fontStyle = style, fontSize = size, modifiedDate = Instant.now().epochSecond)
     }
 
     fun deleteAttachment(attachment: Attachment) = update { note ->

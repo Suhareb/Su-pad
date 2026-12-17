@@ -17,6 +17,21 @@ class NoteRecyclerAdapter(
     private var visibleItems = listOf<Note>()
     var searchMode: Boolean = false
 
+    private var syncMappings: Map<Long, com.suhareb.su_pad.data.model.IdMapping> = emptyMap()
+    private var syncService: com.suhareb.su_pad.preferences.CloudService =
+        com.suhareb.su_pad.preferences.CloudService.DISABLED
+
+    private fun syncStatusOf(note: Note) = SyncStatus.of(note, syncMappings, syncService)
+
+    fun updateSyncStatuses(
+        mappings: List<com.suhareb.su_pad.data.model.IdMapping>,
+        service: com.suhareb.su_pad.preferences.CloudService,
+    ) {
+        syncMappings = mappings.filter { it.provider == service }.associateBy { it.localNoteId }
+        syncService = service
+        if (itemCount > 0) notifyItemRangeChanged(0, itemCount, listOf(Payload.SyncChanged))
+    }
+
     private val tasksViewPool = RecyclerView.RecycledViewPool()
     private val attachmentsViewPool = RecyclerView.RecycledViewPool()
 
@@ -54,14 +69,14 @@ class NoteRecyclerAdapter(
         if (combinedPayloads.isEmpty()) {
             super.onBindViewHolder(holder, position, payloads)
         } else {
-            holder.runPayloads(note, combinedPayloads)
+            holder.runPayloads(note, combinedPayloads, syncStatusOf(note))
         }
     }
 
     override fun onBindViewHolder(holder: NoteViewHolder, position: Int) {
         super.onBindViewHolder(holder, position)
         val note: Note = getItem(position)
-        holder.bind(note)
+        holder.bind(note, syncStatusOf(note))
     }
 
     override fun getItemId(position: Int) = getItem(position).id
@@ -102,6 +117,12 @@ class NoteRecyclerAdapter(
             if (oldItem.tags != newItem.tags) payloads.add(Payload.TagsChanged)
             if (oldItem.attachments != newItem.attachments) payloads.add(Payload.AttachmentsChanged)
             if (oldItem.taskList != newItem.taskList) payloads.add(Payload.TasksChanged)
+            if (oldItem.isLocked != newItem.isLocked) payloads.add(Payload.LockChanged)
+            if (oldItem.coverImage != newItem.coverImage) payloads.add(Payload.CoverChanged)
+            if (oldItem.fontStyle != newItem.fontStyle || oldItem.fontSize != newItem.fontSize) {
+                payloads.add(Payload.FontChanged)
+            }
+            if (oldItem.isLocalOnly != newItem.isLocalOnly) payloads.add(Payload.SyncChanged)
 
             return payloads.takeIf { it.isNotEmpty() }
         }
@@ -120,6 +141,10 @@ class NoteRecyclerAdapter(
         RemindersChanged,
         AttachmentsChanged,
         TasksChanged,
+        LockChanged,
+        CoverChanged,
+        FontChanged,
+        SyncChanged,
     }
 
     companion object {

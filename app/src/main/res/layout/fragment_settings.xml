@@ -116,6 +116,14 @@
                 app:iconSrc="@drawable/ic_search"/>
 
             <com.suhareb.su_pad.ui.utils.views.PreferenceView
+                android:id="@+id/setting_note_font"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:text="@string/preferences_note_font"
+                app:subText="@string/preferences_note_font_subtext"
+                app:iconSrc="@drawable/ic_search"/>
+
+            <com.suhareb.su_pad.ui.utils.views.PreferenceView
                 android:id="@+id/setting_show_fab"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

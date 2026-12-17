@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
 import com.suhareb.su_pad.data.model.IdMapping
 import com.suhareb.su_pad.preferences.CloudService
 
@@ -39,6 +40,9 @@ interface IdMappingDao {
 
     @Query("SELECT * FROM cloud_ids WHERE provider = :provider")
     suspend fun getAllByCloudService(provider: CloudService): List<IdMapping>
+
+    @Query("SELECT * FROM cloud_ids WHERE provider IS NOT NULL")
+    fun observeRemote(): Flow<List<IdMapping>>
 
     @Query("SELECT count(mappingId) FROM cloud_ids WHERE provider = :provider")
     suspend fun getCountByCloudService(provider: CloudService): Int

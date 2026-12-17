@@ -27,7 +27,7 @@ import com.suhareb.su_pad.data.model.Tag
         Reminder::class,
         IdMapping::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true
 )
 @TypeConverters(DatabaseConverters::class)
@@ -61,6 +61,18 @@ abstract class AppDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.apply {
                     execSQL("ALTER TABLE cloud_ids ADD COLUMN storageUri TEXT")
+                }
+            }
+        }
+
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.apply {
+                    execSQL("ALTER TABLE notes ADD COLUMN isLocked INTEGER NOT NULL DEFAULT (0)")
+                    execSQL("ALTER TABLE notes ADD COLUMN coverImage TEXT")
+                    execSQL("ALTER TABLE notes ADD COLUMN fontStyle INTEGER NOT NULL DEFAULT (0)")
+                    execSQL("ALTER TABLE notes ADD COLUMN fontSize INTEGER NOT NULL DEFAULT (0)")
+                    execSQL("ALTER TABLE reminders ADD COLUMN recurrence INTEGER NOT NULL DEFAULT (0)")
                 }
             }
         }

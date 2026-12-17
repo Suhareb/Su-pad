@@ -20,6 +20,14 @@
             android:layout_marginBottom="12dp"
             android:orientation="vertical">
 
+        <androidx.appcompat.widget.AppCompatImageView
+                android:id="@+id/image_cover"
+                android:layout_width="match_parent"
+                android:layout_height="120dp"
+                android:scaleType="centerCrop"
+                android:visibility="gone"
+                android:importantForAccessibility="no"/>
+
         <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/recycler_attachments"
                 android:layout_width="match_parent"
@@ -50,6 +58,25 @@
                     android:layout_gravity="center_vertical"
                     android:layout_marginStart="4dp"
                     android:src="@drawable/ic_hidden"
+                    android:visibility="gone"
+                    style="@style/NoteIcon"/>
+
+            <androidx.appcompat.widget.AppCompatImageView
+                    android:id="@+id/indicator_locked"
+                    android:layout_width="@dimen/card_note_icon_size"
+                    android:layout_height="@dimen/card_note_icon_size"
+                    android:layout_gravity="center_vertical"
+                    android:layout_marginStart="4dp"
+                    android:src="@drawable/ic_lock"
+                    android:visibility="gone"
+                    style="@style/NoteIcon"/>
+
+            <androidx.appcompat.widget.AppCompatImageView
+                    android:id="@+id/indicator_sync"
+                    android:layout_width="@dimen/card_note_icon_size"
+                    android:layout_height="@dimen/card_note_icon_size"
+                    android:layout_gravity="center_vertical"
+                    android:layout_marginStart="4dp"
                     android:visibility="gone"
                     style="@style/NoteIcon"/>
 

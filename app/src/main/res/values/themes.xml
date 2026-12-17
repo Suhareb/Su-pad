@@ -39,6 +39,12 @@
         <item name="colorNotePink">#FAAFC8</item>
         <item name="colorNoteBrown">#D2C3B4</item>
         <item name="colorNoteGray">#C8C8D2</item>
+        <item name="colorNoteLime">#E6EE9C</item>
+        <item name="colorNoteIndigo">#C5CAE9</item>
+        <item name="colorNoteRose">#FFD1DC</item>
+        <item name="colorNoteMint">#B2F2D7</item>
+        <item name="colorNoteSand">#EBDDBF</item>
+        <item name="colorNoteSlate">#B0BEC5</item>
 
         <item name="colorNoteTextHighlight">#96FFFF00</item>
 

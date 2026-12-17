@@ -25,7 +25,9 @@ import com.suhareb.su_pad.ui.editor.markdown.applyTo
 import com.suhareb.su_pad.ui.tasks.TasksAdapter
 import com.suhareb.su_pad.ui.utils.dp
 import com.suhareb.su_pad.ui.utils.ellipsize
+import com.suhareb.su_pad.ui.utils.NoteFonts
 import com.suhareb.su_pad.ui.utils.resId
+import coil.load
 
 class NoteViewHolder(
     private val binding: LayoutNoteBinding,
@@ -39,6 +41,11 @@ class NoteViewHolder(
 
     private val tasksAdapter = TasksAdapter(true, null, markwon)
     private val attachmentsAdapter = AttachmentsAdapter(null, true)
+
+    private val baseTitleSize = binding.textViewTitle.textSize
+    private val baseContentSize = binding.textViewContent.textSize
+    private val baseTitleTypeface = binding.textViewTitle.typeface
+    private val baseContentTypeface = binding.textViewContent.typeface
 
     private val defaultStrokeWidth = 1.dp(context)
     private val selectedStrokeWidth = 2.dp(context)
@@ -103,6 +110,33 @@ class NoteViewHolder(
         indicatorHasReminder.isVisible = hasReminders
         indicatorDeleted.isVisible = note.isDeleted && searchMode
         indicatorArchived.isVisible = note.isArchived && searchMode
+        indicatorLocked.isVisible = note.isLocked
+    }
+
+    private fun updateSyncIcon(status: SyncStatus) = with(binding.indicatorSync) {
+        val (icon, description) = when (status) {
+            SyncStatus.SYNCED -> R.drawable.ic_sync_done to R.string.sync_status_synced
+            SyncStatus.PENDING -> R.drawable.ic_sync_pending to R.string.sync_status_pending
+            SyncStatus.NOT_UPLOADED -> R.drawable.ic_sync_not_uploaded to R.string.sync_status_not_uploaded
+            SyncStatus.LOCAL_ONLY -> R.drawable.ic_sync_local_only to R.string.sync_status_local_only
+            SyncStatus.NONE -> null to null
+        }
+        isVisible = icon != null
+        if (icon != null && description != null) {
+            setImageResource(icon)
+            contentDescription = context.getString(description)
+        }
+    }
+
+    private fun updateCover(note: Note) = with(binding.imageCover) {
+        val file = NoteFonts.coverFile(context, note.coverImage)
+        isVisible = file != null
+        if (file != null) load(file)
+    }
+
+    private fun applyFont(note: Note) = with(binding) {
+        NoteFonts.apply(context, note, textViewTitle, baseTitleSize, baseTitleTypeface)
+        NoteFonts.apply(context, note, textViewContent, baseContentSize, baseContentTypeface)
     }
 
     private fun setTitle(note: Note) {
@@ -115,6 +149,11 @@ class NoteViewHolder(
     }
 
     private fun setTextContent(note: Note) = with(binding) {
+        if (note.isLocked) {
+            textViewContent.isVisible = true
+            textViewContent.text = context.getString(R.string.note_locked_preview)
+            return@with
+        }
         val showContent = !note.isList && note.content.isNotEmpty() && !note.isCompactPreview
         textViewContent.isVisible = showContent
 
@@ -137,7 +176,7 @@ class NoteViewHolder(
     }
 
     private fun setTasks(note: Note, useDiff: Boolean = true) = with(binding) {
-        val showTasks = note.isList && note.taskList.isNotEmpty() && !note.isCompactPreview
+        val showTasks = note.isList && note.taskList.isNotEmpty() && !note.isCompactPreview && !note.isLocked
         recyclerTasks.isVisible = showTasks
         indicatorMoreTasks.isVisible = false
 
@@ -156,7 +195,7 @@ class NoteViewHolder(
     }
 
     private fun setupAttachments(note: Note) = with(binding) {
-        val showAttachments = note.attachments.isNotEmpty() && !note.isCompactPreview
+        val showAttachments = note.attachments.isNotEmpty() && !note.isCompactPreview && !note.isLocked
         recyclerAttachments.isVisible = showAttachments
         if (!showAttachments) return@with
 
@@ -175,28 +214,40 @@ class NoteViewHolder(
         }
     }
 
-    fun runPayloads(note: Note, payloads: Set<NoteRecyclerAdapter.Payload>) {
+    fun runPayloads(note: Note, payloads: Set<NoteRecyclerAdapter.Payload>, syncStatus: SyncStatus) {
         if (NoteRecyclerAdapter.Payload.TitleChanged in payloads) setTitle(note)
         if (NoteRecyclerAdapter.Payload.ContentChanged in payloads ||
-            NoteRecyclerAdapter.Payload.MarkdownChanged in payloads
+            NoteRecyclerAdapter.Payload.MarkdownChanged in payloads ||
+            NoteRecyclerAdapter.Payload.LockChanged in payloads
         ) setTextContent(note)
-        if (NoteRecyclerAdapter.Payload.TasksChanged in payloads) setTasks(note, useDiff = true)
+        if (NoteRecyclerAdapter.Payload.TasksChanged in payloads ||
+            NoteRecyclerAdapter.Payload.LockChanged in payloads
+        ) setTasks(note, useDiff = true)
+        if (NoteRecyclerAdapter.Payload.CoverChanged in payloads) updateCover(note)
+        if (NoteRecyclerAdapter.Payload.FontChanged in payloads) applyFont(note)
+        if (NoteRecyclerAdapter.Payload.SyncChanged in payloads) updateSyncIcon(syncStatus)
         if (NoteRecyclerAdapter.Payload.ColorChanged in payloads) updateBackgroundColor(note.color)
         if (NoteRecyclerAdapter.Payload.TagsChanged in payloads) updateTags(note.tags)
-        if (NoteRecyclerAdapter.Payload.AttachmentsChanged in payloads) setupAttachments(note)
+        if (NoteRecyclerAdapter.Payload.AttachmentsChanged in payloads ||
+            NoteRecyclerAdapter.Payload.LockChanged in payloads
+        ) setupAttachments(note)
 
         if (NoteRecyclerAdapter.Payload.PinChanged in payloads ||
             NoteRecyclerAdapter.Payload.HiddenChanged in payloads ||
             NoteRecyclerAdapter.Payload.ArchivedChanged in payloads ||
             NoteRecyclerAdapter.Payload.DeletedChanged in payloads ||
-            NoteRecyclerAdapter.Payload.RemindersChanged in payloads
+            NoteRecyclerAdapter.Payload.RemindersChanged in payloads ||
+            NoteRecyclerAdapter.Payload.LockChanged in payloads
         ) {
             updateIndicatorIcons(note, note.reminders.isNotEmpty())
         }
     }
 
-    fun bind(note: Note) {
+    fun bind(note: Note, syncStatus: SyncStatus = SyncStatus.NONE) {
         setTextContent(note)
+        applyFont(note)
+        updateCover(note)
+        updateSyncIcon(syncStatus)
         setTasks(note, useDiff = false)
         setTitle(note)
         updateBackgroundColor(note.color)

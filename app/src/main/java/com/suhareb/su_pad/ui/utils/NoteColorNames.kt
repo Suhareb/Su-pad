@@ -18,5 +18,11 @@ fun NoteColor.displayName(context: Context): String = context.getString(
         NoteColor.Pink -> R.string.preferences_color_scheme_pink
         NoteColor.Brown -> R.string.preferences_color_scheme_brown
         NoteColor.Gray -> R.string.preferences_color_scheme_gray
+        NoteColor.Lime -> R.string.note_color_lime
+        NoteColor.Indigo -> R.string.note_color_indigo
+        NoteColor.Rose -> R.string.note_color_rose
+        NoteColor.Mint -> R.string.note_color_mint
+        NoteColor.Sand -> R.string.note_color_sand
+        NoteColor.Slate -> R.string.note_color_slate
     }
 )

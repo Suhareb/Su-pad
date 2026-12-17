@@ -15,6 +15,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.os.bundleOf
 import org.koin.androidx.viewmodel.ext.android.activityViewModel
 import com.suhareb.su_pad.R
+import com.suhareb.su_pad.data.model.Recurrence
 import com.suhareb.su_pad.data.model.Reminder
 import com.suhareb.su_pad.databinding.DialogEditReminderBinding
 import com.suhareb.su_pad.ui.common.BaseDialog
@@ -31,6 +32,22 @@ class EditReminderDialog : BaseDialog<DialogEditReminderBinding>() {
 
     private lateinit var reminder: Reminder
     private var noteId: Long? = null
+
+    private var recurrence: Int = Recurrence.NONE
+
+    private fun recurrenceLabel(value: Int): String = getString(
+        when (value) {
+            Recurrence.DAILY -> R.string.repeat_daily
+            Recurrence.WEEKLY -> R.string.repeat_weekly
+            Recurrence.MONTHLY -> R.string.repeat_monthly
+            Recurrence.YEARLY -> R.string.repeat_yearly
+            else -> R.string.repeat_none
+        }
+    )
+
+    private fun updateRepeatButton() {
+        binding.buttonSetRepeat.text = getString(R.string.reminder_repeat_label, recurrenceLabel(recurrence))
+    }
 
     private var dateFormatter: DateTimeFormatter? = null
     private var timeFormatter: DateTimeFormatter? = null
@@ -97,6 +114,25 @@ class EditReminderDialog : BaseDialog<DialogEditReminderBinding>() {
         binding: DialogEditReminderBinding,
         reminder: Reminder,
     ) {
+        recurrence = reminder.recurrence
+        updateRepeatButton()
+        binding.buttonSetRepeat.setOnClickListener {
+            val options = listOf(
+                Recurrence.NONE, Recurrence.DAILY, Recurrence.WEEKLY, Recurrence.MONTHLY, Recurrence.YEARLY
+            )
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.reminder_repeat)
+                .setSingleChoiceItems(
+                    options.map { recurrenceLabel(it) }.toTypedArray(),
+                    options.indexOf(recurrence).coerceAtLeast(0)
+                ) { d, which ->
+                    recurrence = options[which]
+                    updateRepeatButton()
+                    d.dismiss()
+                }
+                .show()
+        }
+
         binding.buttonSetDate.setOnClickListener {
             val callback = { datePicker: DatePicker, i: Int, i1: Int, i2: Int ->
                 model.setDate(year = i, month = i1 + 1, dayOfMonth = i2)
@@ -130,7 +166,8 @@ class EditReminderDialog : BaseDialog<DialogEditReminderBinding>() {
             }
             val newReminder = reminder.copy(
                 name = binding.editTextReminderName.text.toString(),
-                date = model.date.toEpochSecond()
+                date = model.date.toEpochSecond(),
+                recurrence = recurrence,
             )
             when (newReminder.id) {
                 0L -> model.insertReminder(newReminder)
