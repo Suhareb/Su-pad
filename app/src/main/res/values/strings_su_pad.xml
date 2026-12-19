@@ -119,4 +119,17 @@
     <string name="note_color_mint">Mint</string>
     <string name="note_color_sand">Sand</string>
     <string name="note_color_slate">Slate</string>
+
+    <!-- Round 2, phase 3 -->
+    <string name="font_import">Import font…</string>
+    <string name="msg_font_imported">Font imported</string>
+    <string name="msg_font_import_failed">Could not import that font (use a .ttf or .otf file)</string>
+    <string name="share_as_message">Text message</string>
+    <string name="share_as_txt">Text file (.txt)</string>
+    <string name="share_as_pdf">PDF document (.pdf)</string>
+    <string name="share_as_docx">Word document (.docx)</string>
+    <string name="tool_ocr_attachment">Extract text from picture in note</string>
+    <string name="ocr_image_n">Image %1$d</string>
+    <string name="ocr_insert">Insert into note</string>
+    <string name="msg_ocr_working">Reading text…</string>
 </resources>

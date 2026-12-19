@@ -2,6 +2,8 @@ package com.suhareb.su_pad.ui.common.recycler
 
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import android.widget.TextView
+import com.suhareb.su_pad.R
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import io.noties.markwon.Markwon
@@ -11,11 +13,33 @@ import com.suhareb.su_pad.databinding.LayoutNoteBinding
 class NoteRecyclerAdapter(
     var listener: NoteRecyclerListener?,
     private val markwon: Markwon,
-) : ExtendedListAdapter<Note, NoteViewHolder>(DiffCallback()) {
+) : ExtendedListAdapter<Note, RecyclerView.ViewHolder>(DiffCallback()) {
 
     private var allItems = listOf<Note>()
     private var visibleItems = listOf<Note>()
     var searchMode: Boolean = false
+
+    /** Section headers must span all columns in the staggered grid, which needs a separate view type. */
+    var isGridMode: Boolean = false
+
+    /** Optional line shown above the notes (e.g. "12 notes - 3 new this week"). */
+    var summaryText: String? = null
+
+    private fun withSections(list: List<Note>): List<Note> {
+        if (searchMode) return list
+        val pinned = list.filter { it.isPinned }
+        val others = list.filterNot { it.isPinned }
+
+        val result = ArrayList<Note>(list.size + 3)
+        summaryText?.takeIf { list.isNotEmpty() }?.let { result.add(Note(id = HEADER_SUMMARY_ID, title = it)) }
+        if (pinned.isNotEmpty()) {
+            result.add(Note(id = HEADER_PINNED_ID))
+            result.addAll(pinned)
+            if (others.isNotEmpty()) result.add(Note(id = HEADER_OTHERS_ID))
+        }
+        result.addAll(others)
+        return result
+    }
 
     private var syncMappings: Map<Long, com.suhareb.su_pad.data.model.IdMapping> = emptyMap()
     private var syncService: com.suhareb.su_pad.preferences.CloudService =
@@ -39,13 +63,24 @@ class NoteRecyclerAdapter(
         set(value) {
             field = value
             if (field) {
-                super.submitList(allItems)
+                super.submitList(withSections(allItems))
             } else {
-                super.submitList(visibleItems)
+                super.submitList(withSections(visibleItems))
             }
         }
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): NoteViewHolder {
+    override fun getItemViewType(position: Int): Int {
+        if (!getItem(position).isSectionHeader) return VIEW_NOTE
+        return if (isGridMode) VIEW_HEADER_FULL_SPAN else VIEW_HEADER
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+        if (viewType != VIEW_NOTE) {
+            val textView = LayoutInflater.from(parent.context)
+                .inflate(R.layout.layout_section_header, parent, false) as TextView
+            return SectionHeaderViewHolder(textView, fullSpan = viewType == VIEW_HEADER_FULL_SPAN)
+        }
+
         val binding = LayoutNoteBinding.inflate(LayoutInflater.from(parent.context), parent, false)
         return NoteViewHolder(
             binding = binding,
@@ -58,7 +93,13 @@ class NoteRecyclerAdapter(
         )
     }
 
-    override fun onBindViewHolder(holder: NoteViewHolder, position: Int, payloads: MutableList<Any>) {
+    override fun isItemSelectable(position: Int) = !getItem(position).isSectionHeader
+
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int, payloads: MutableList<Any>) {
+        if (holder !is NoteViewHolder) {
+            (holder as? SectionHeaderViewHolder)?.bind(getItem(position))
+            return
+        }
         if (payloads.isEmpty()) {
             return super.onBindViewHolder(holder, position, payloads)
         }
@@ -73,7 +114,11 @@ class NoteRecyclerAdapter(
         }
     }
 
-    override fun onBindViewHolder(holder: NoteViewHolder, position: Int) {
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+        if (holder !is NoteViewHolder) {
+            (holder as? SectionHeaderViewHolder)?.bind(getItem(position))
+            return
+        }
         super.onBindViewHolder(holder, position)
         val note: Note = getItem(position)
         holder.bind(note, syncStatusOf(note))
@@ -87,9 +132,9 @@ class NoteRecyclerAdapter(
             visibleItems = list.filterNot { it.isHidden }
 
             if (showHiddenNotes) {
-                super.submitList(allItems)
+                super.submitList(withSections(allItems))
             } else {
-                super.submitList(visibleItems)
+                super.submitList(withSections(visibleItems))
             }
         }
     }
@@ -148,6 +193,10 @@ class NoteRecyclerAdapter(
     }
 
     companion object {
+        private const val VIEW_NOTE = 0
+        private const val VIEW_HEADER = 1
+        private const val VIEW_HEADER_FULL_SPAN = 2
+
         fun flattenPayloads(payloads: List<Any>): Set<Payload> {
             val combinedPayloads = mutableSetOf<Payload>()
             for (payload in payloads) {

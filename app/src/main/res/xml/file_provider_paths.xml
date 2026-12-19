@@ -5,6 +5,9 @@
     <cache-path
             name="app_updates"
             path="updates/"/>
+    <cache-path
+            name="shared_notes"
+            path="shared/"/>
     <files-path
             name="test_media_files"
             path="test_media/"/>

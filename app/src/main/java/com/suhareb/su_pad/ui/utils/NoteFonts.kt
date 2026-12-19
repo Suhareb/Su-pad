@@ -17,8 +17,11 @@ object NoteFonts {
     private const val PREFS = "font_prefs"
     private const val KEY_GLOBAL_FAMILY = "global_family"
 
-    /** Index 0 means "default" (global font for a note, system look for the global setting). */
-    val familyLabels = listOf(
+    private const val KEY_CUSTOM_FONTS = "custom_fonts"
+    private const val CUSTOM_ID_BASE = 100
+
+    /** Built-in families: ids 0..4. Index 0 means "default" (global font for a note, system look for global). */
+    private val builtInLabels = listOf(
         R.string.font_default,
         R.string.font_sans,
         R.string.font_serif,
@@ -26,16 +29,73 @@ object NoteFonts {
         R.string.font_casual,
     )
 
+    private val customTypefaces = mutableMapOf<String, Typeface?>()
+
+    private fun fontsDir(context: Context) = File(context.filesDir, "fonts")
+
+    /** File names of imported fonts, in import order (a font's id is CUSTOM_ID_BASE + its position). */
+    fun customFonts(context: Context): List<String> =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_CUSTOM_FONTS, "")
+            .orEmpty()
+            .split('\n')
+            .filter { it.isNotBlank() && File(fontsDir(context), it).exists() }
+
+    /** Dialog labels: built-in families followed by imported fonts. Position in this list maps via [idAt]. */
+    fun labels(context: Context): List<String> =
+        builtInLabels.map { context.getString(it) } + customFonts(context).map { it.substringBeforeLast('.') }
+
+    fun idAt(context: Context, position: Int): Int =
+        if (position < builtInLabels.size) position else CUSTOM_ID_BASE + (position - builtInLabels.size)
+
+    fun positionOf(context: Context, id: Int): Int =
+        if (id < CUSTOM_ID_BASE) id.coerceIn(0, builtInLabels.size - 1)
+        else (builtInLabels.size + (id - CUSTOM_ID_BASE)).coerceAtMost(labels(context).size - 1)
+
+    /** Copies a .ttf/.otf file into app storage. Returns the new font id, or null if it is not a usable font. */
+    fun importFont(context: Context, uri: Uri): Int? = runCatching {
+        val resolver = context.contentResolver
+        val displayName = resolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getString(0) else null }
+            ?: "font_${System.currentTimeMillis()}.ttf"
+        val safe = displayName.replace(Regex("[^A-Za-z0-9._ -]"), "_")
+        if (!safe.lowercase().let { it.endsWith(".ttf") || it.endsWith(".otf") || it.endsWith(".ttc") }) {
+            return@runCatching null
+        }
+
+        val dir = fontsDir(context).also { it.mkdirs() }
+        val target = File(dir, safe)
+        resolver.openInputStream(uri)?.use { input -> target.outputStream().use { input.copyTo(it) } }
+            ?: return@runCatching null
+
+        // Make sure Android can actually load it
+        Typeface.createFromFile(target)
+
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val existing = customFonts(context).toMutableList()
+        if (safe !in existing) existing.add(safe)
+        prefs.edit { putString(KEY_CUSTOM_FONTS, existing.joinToString("\n")) }
+        customTypefaces.remove(safe)
+        CUSTOM_ID_BASE + existing.indexOf(safe)
+    }.getOrNull()
+
     /** Per-note sizes in sp; 0 means default. */
     val sizes = listOf(0, 12, 14, 16, 18, 20, 24, 28)
 
     private const val BASE_SIZE_SP = 14f
 
-    private fun typefaceFor(index: Int, style: Int): Typeface? = when (index) {
-        1 -> Typeface.create("sans-serif", style)
-        2 -> Typeface.create("serif", style)
-        3 -> Typeface.create("monospace", style)
-        4 -> Typeface.create("casual", style)
+    private fun typefaceFor(context: Context, index: Int, style: Int): Typeface? = when {
+        index == 1 -> Typeface.create("sans-serif", style)
+        index == 2 -> Typeface.create("serif", style)
+        index == 3 -> Typeface.create("monospace", style)
+        index == 4 -> Typeface.create("casual", style)
+        index >= CUSTOM_ID_BASE -> {
+            val name = customFonts(context).getOrNull(index - CUSTOM_ID_BASE)
+            val base = name?.let {
+                customTypefaces.getOrPut(it) { runCatching { Typeface.createFromFile(File(fontsDir(context), it)) }.getOrNull() }
+            }
+            base?.let { Typeface.create(it, style) }
+        }
         else -> null
     }
 
@@ -56,7 +116,7 @@ object NoteFonts {
     fun apply(context: Context, note: Note, view: TextView, baseSizePx: Float, baseTypeface: Typeface?) {
         val family = effectiveFamily(context, note)
         val style = baseTypeface?.style ?: Typeface.NORMAL
-        view.typeface = typefaceFor(family, style) ?: baseTypeface
+        view.typeface = typefaceFor(context, family, style) ?: baseTypeface
 
         val scale = if (note.fontSize > 0) note.fontSize / BASE_SIZE_SP else 1f
         view.setTextSize(TypedValue.COMPLEX_UNIT_PX, baseSizePx * scale)
@@ -66,7 +126,7 @@ object NoteFonts {
     fun applyToEditor(context: Context, note: Note, view: TextView, baseTypeface: Typeface?) {
         val family = effectiveFamily(context, note)
         val style = baseTypeface?.style ?: Typeface.NORMAL
-        view.typeface = typefaceFor(family, style) ?: baseTypeface
+        view.typeface = typefaceFor(context, family, style) ?: baseTypeface
         if (note.fontSize > 0) view.textSize = note.fontSize.toFloat()
     }
 

@@ -105,10 +105,14 @@ abstract class ExtendedListAdapter<T, VH : RecyclerView.ViewHolder?>(
         onSelectionChanged()
     }
 
+    /** Lets subclasses exclude non-selectable rows (such as section headers) from "select all". */
+    protected open fun isItemSelectable(position: Int): Boolean = true
+
     fun selectAll() {
         if (!isSelectionEnabled) return
 
         for (pos in 0 until itemCount) {
+            if (!isItemSelectable(pos)) continue
             val itemId = getItemId(pos)
             if (!_selectedItemIds.contains(itemId)) {
                 _selectedItemIds.add(itemId)

@@ -44,11 +44,10 @@ import com.suhareb.su_pad.databinding.LayoutNoteBinding
 import com.suhareb.su_pad.preferences.LayoutMode
 import com.suhareb.su_pad.ui.common.recycler.NoteRecyclerAdapter
 import com.suhareb.su_pad.ui.common.recycler.NoteRecyclerListener
-import com.suhareb.su_pad.ui.common.recycler.PinnedSectionDecoration
 import com.suhareb.su_pad.ui.common.recycler.onBackPressedHandler
 import com.suhareb.su_pad.ui.utils.collect
 import com.suhareb.su_pad.ui.utils.liftAppBarOnScroll
-import com.suhareb.su_pad.ui.utils.shareNote
+import com.suhareb.su_pad.ui.utils.showShareFormats
 import com.suhareb.su_pad.ui.utils.views.BottomSheet
 import com.suhareb.su_pad.ui.widget.WidgetUpdateHelper
 import java.util.concurrent.TimeUnit
@@ -216,7 +215,6 @@ abstract class AbstractNotesFragment(@LayoutRes resId: Int) : BaseFragment(resId
                     outRect.set(padding, padding, padding, padding)
                 }
             })
-            addItemDecoration(PinnedSectionDecoration(requireContext()) { if (::recyclerAdapter.isInitialized) recyclerAdapter else null })
         }
 
         // Lift app bar during scrolling
@@ -301,6 +299,7 @@ abstract class AbstractNotesFragment(@LayoutRes resId: Int) : BaseFragment(resId
         onNotesChanged(data.notes)
 
         // Update recycler layout and note order
+        recyclerAdapter.isGridMode = data.layoutMode == LayoutMode.GRID
         recyclerView.layoutManager = when (data.layoutMode) {
             LayoutMode.LIST -> LinearLayoutManager(requireContext())
             LayoutMode.GRID -> StaggeredGridLayoutManager(2, StaggeredGridLayoutManager.VERTICAL)
@@ -547,7 +546,7 @@ abstract class AbstractNotesFragment(@LayoutRes resId: Int) : BaseFragment(resId
                 exportNotesLauncher.launch(null)
             }
             action(R.string.action_share, R.drawable.ic_share) {
-                shareNote(requireContext(), note)
+                showShareFormats(note)
             }
             action(R.string.action_select_more, R.drawable.ic_select_more, condition = isSelectionEnabled) {
                 toggleNoteSelected(note.id)

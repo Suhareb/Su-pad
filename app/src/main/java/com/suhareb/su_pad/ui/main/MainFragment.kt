@@ -159,13 +159,12 @@ open class MainFragment : AbstractNotesFragment(R.layout.fragment_main) {
     }
 
     override fun onNotesChanged(notes: List<Note>) {
-        super.onNotesChanged(notes)
-
-        // Small dashboard: total notes and how many were created in the last 7 days.
+        // Small dashboard line above the notes: total and how many were created in the last 7 days.
         val weekAgo = java.time.Instant.now().epochSecond - 7L * 24 * 3600
         val newThisWeek = notes.count { it.creationDate >= weekAgo }
-        (activity as? androidx.appcompat.app.AppCompatActivity)?.supportActionBar?.subtitle =
-            getString(R.string.dashboard_summary, notes.size, newThisWeek)
+        recyclerAdapter.summaryText = getString(R.string.dashboard_summary, notes.size, newThisWeek)
+
+        super.onNotesChanged(notes)
     }
 
     override fun onSelectionChanged(selectedIds: List<Long>) {

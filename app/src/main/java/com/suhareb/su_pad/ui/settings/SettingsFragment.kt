@@ -91,6 +91,20 @@ class SettingsFragment : BaseFragment(resId = R.layout.fragment_settings) {
         }
     }
 
+    private val fontImportLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val ctx = requireContext()
+        val id = com.suhareb.su_pad.ui.utils.NoteFonts.importFont(ctx, uri)
+        if (id == null) {
+            Toast.makeText(ctx, R.string.msg_font_import_failed, Toast.LENGTH_SHORT).show()
+        } else {
+            com.suhareb.su_pad.ui.utils.NoteFonts.setGlobalFamily(ctx, id)
+            Toast.makeText(ctx, R.string.msg_font_imported, Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private val keepImportLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -107,13 +121,15 @@ class SettingsFragment : BaseFragment(resId = R.layout.fragment_settings) {
         super.onViewCreated(view, savedInstanceState)
         binding.settingNoteFont.setOnClickListener {
             val ctx = requireContext()
-            val labels = com.suhareb.su_pad.ui.utils.NoteFonts.familyLabels.map { getString(it) }.toTypedArray()
+            val fonts = com.suhareb.su_pad.ui.utils.NoteFonts
+            val labels = fonts.labels(ctx).toTypedArray()
             com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
                 .setTitle(R.string.preferences_note_font)
-                .setSingleChoiceItems(labels, com.suhareb.su_pad.ui.utils.NoteFonts.globalFamily(ctx)) { d, which ->
-                    com.suhareb.su_pad.ui.utils.NoteFonts.setGlobalFamily(ctx, which)
+                .setSingleChoiceItems(labels, fonts.positionOf(ctx, fonts.globalFamily(ctx))) { d, which ->
+                    fonts.setGlobalFamily(ctx, fonts.idAt(ctx, which))
                     d.dismiss()
                 }
+                .setNeutralButton(R.string.font_import) { _, _ -> fontImportLauncher.launch(arrayOf("*/*")) }
                 .show()
         }
         binding.settingExportMarkdown.setOnClickListener {

@@ -24,10 +24,12 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.suhareb.su_pad.R
 import com.suhareb.su_pad.components.export.NoteExport
+import com.suhareb.su_pad.data.model.Attachment
+import com.suhareb.su_pad.ui.attachments.uri
 import com.suhareb.su_pad.data.model.Note
 import com.suhareb.su_pad.ui.utils.NoteFonts
 import com.suhareb.su_pad.ui.utils.NoteLock
-import com.suhareb.su_pad.ui.utils.shareNote
+import com.suhareb.su_pad.ui.utils.showShareFormats
 import com.suhareb.su_pad.ui.utils.views.BottomSheet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -95,7 +97,7 @@ class NoteTools(
     fun show(note: Note, editText: EditText?) {
         val title = note.title.ifBlank { fragment.getString(R.string.indicator_untitled) }
         BottomSheet.show(title, fragment.parentFragmentManager) {
-            action(R.string.action_share, R.drawable.ic_share) { shareNote(fragment.requireContext(), note) }
+            action(R.string.action_share, R.drawable.ic_share) { fragment.showShareFormats(note) }
             action(R.string.tool_copy_text, R.drawable.ic_duplicate) { copyAsText(note) }
             action(R.string.tool_send_email, R.drawable.ic_web) { sendAsEmail(note) }
             action(R.string.tool_export_image, R.drawable.ic_photo) { exportImage(note) }
@@ -112,6 +114,12 @@ class NoteTools(
                 action(R.string.tool_cover_remove, R.drawable.ic_bin) { toolsHost.setCover(null) }
             }
             action(R.string.tool_font, R.drawable.ic_preview) { chooseFont(note) }
+            val images = note.attachments.filter { it.type == Attachment.Type.IMAGE }
+            if (images.isNotEmpty()) {
+                action(R.string.tool_ocr_attachment, R.drawable.ic_photo) {
+                    scanAttachmentImages(images, canInsert = editText != null && !note.isList)
+                }
+            }
             if (editText != null && !note.isList) {
                 action(R.string.tool_find, R.drawable.ic_search) { findInNote(editText) }
                 action(R.string.tool_voice, R.drawable.ic_microphone) { startSpeech() }
@@ -129,14 +137,36 @@ class NoteTools(
         toolsHost.setLocked(!note.isLocked)
     }
 
+    private var pendingFontNote: Note? = null
+
+    private val fontImporter = fragment.registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        val note = pendingFontNote
+        pendingFontNote = null
+        if (uri == null || note == null) return@registerForActivityResult
+        val ctx = fragment.requireContext().applicationContext
+        val id = NoteFonts.importFont(ctx, uri)
+        if (id == null) {
+            toast(ctx, R.string.msg_font_import_failed)
+        } else {
+            toast(ctx, R.string.msg_font_imported)
+            toolsHost.setFont(id, note.fontSize)
+        }
+    }
+
     private fun chooseFont(note: Note) {
         val ctx = fragment.requireContext()
-        val families = NoteFonts.familyLabels.map { ctx.getString(it) }.toTypedArray()
-        var style = note.fontStyle
+        val families = NoteFonts.labels(ctx).toTypedArray()
+        var position = NoteFonts.positionOf(ctx, note.fontStyle)
         MaterialAlertDialogBuilder(ctx)
             .setTitle(R.string.tool_font)
-            .setSingleChoiceItems(families, style) { _, which -> style = which }
-            .setPositiveButton(R.string.find_next) { _, _ -> chooseFontSize(note, style) }
+            .setSingleChoiceItems(families, position) { _, which -> position = which }
+            .setPositiveButton(R.string.find_next) { _, _ -> chooseFontSize(note, NoteFonts.idAt(ctx, position)) }
+            .setNeutralButton(R.string.font_import) { _, _ ->
+                pendingFontNote = note
+                fontImporter.launch(arrayOf("*/*"))
+            }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
     }
@@ -296,6 +326,55 @@ class NoteTools(
         } catch (_: ActivityNotFoundException) {
             toast(ctx, R.string.msg_speech_unavailable)
         }
+    }
+
+    private fun scanAttachmentImages(images: List<Attachment>, canInsert: Boolean) {
+        val ctx = fragment.requireContext()
+        if (images.size == 1) {
+            scanAttachment(images.first(), canInsert)
+            return
+        }
+        val labels = images.mapIndexed { i, a ->
+            a.description.ifBlank { a.fileName }.ifBlank { ctx.getString(R.string.ocr_image_n, i + 1) }
+        }.toTypedArray()
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.tool_ocr_attachment)
+            .setItems(labels) { _, which -> scanAttachment(images[which], canInsert) }
+            .show()
+    }
+
+    private fun scanAttachment(attachment: Attachment, canInsert: Boolean) {
+        val ctx = fragment.requireContext()
+        val uri = attachment.uri(ctx)
+        val image = uri?.let { runCatching { InputImage.fromFilePath(ctx, it) }.getOrNull() }
+        if (image == null) {
+            toast(ctx, R.string.msg_ocr_failed)
+            return
+        }
+        toast(ctx, R.string.msg_ocr_working)
+        TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+            .process(image)
+            .addOnSuccessListener { result ->
+                val frag = fragment.context ?: return@addOnSuccessListener
+                if (result.text.isBlank()) {
+                    toast(frag, R.string.msg_ocr_empty)
+                    return@addOnSuccessListener
+                }
+                val builder = MaterialAlertDialogBuilder(frag)
+                    .setTitle(R.string.tool_ocr_attachment)
+                    .setMessage(result.text)
+                    .setNeutralButton(R.string.tool_copy_text) { _, _ ->
+                        frag.getSystemService<ClipboardManager>()
+                            ?.setPrimaryClip(ClipData.newPlainText("", result.text))
+                        toast(frag, R.string.msg_copied)
+                    }
+                    .setNegativeButton(R.string.action_done, null)
+                if (canInsert) {
+                    builder.setPositiveButton(R.string.ocr_insert) { _, _ -> insertText(result.text) }
+                }
+                builder.show()
+            }
+            .addOnFailureListener { toast(fragment.context ?: return@addOnFailureListener, R.string.msg_ocr_failed) }
     }
 
     private fun runOcr(uri: Uri) {

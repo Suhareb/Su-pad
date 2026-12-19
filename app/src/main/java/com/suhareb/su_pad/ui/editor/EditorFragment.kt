@@ -106,7 +106,7 @@ import com.suhareb.su_pad.ui.utils.requestFocusAndKeyboard
 import com.suhareb.su_pad.ui.utils.resId
 import com.suhareb.su_pad.ui.utils.resolveAttribute
 import com.suhareb.su_pad.ui.utils.shareAttachment
-import com.suhareb.su_pad.ui.utils.shareNote
+import com.suhareb.su_pad.ui.utils.showShareFormats
 import com.suhareb.su_pad.ui.utils.viewBinding
 import com.suhareb.su_pad.ui.utils.views.BottomSheet
 import com.suhareb.su_pad.ui.widget.WidgetUpdateHelper
@@ -435,7 +435,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
                 }
 
                 R.id.action_share -> {
-                    shareNote(requireContext(), note)
+                    showShareFormats(note)
                 }
 
                 R.id.action_note_tools -> {
