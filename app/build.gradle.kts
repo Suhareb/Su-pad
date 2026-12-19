@@ -20,8 +20,8 @@ android {
         applicationId = "com.suhareb.su_pad"
         minSdk = 24
         targetSdk = 37
-        versionCode = 101
-        versionName = "1.01"
+        versionCode = 102
+        versionName = "1.02"
 
         // GitHub repository ("owner/name", must be public) that the in-app updater reads releases from.
         // Override with -PupdateRepo=owner/name
