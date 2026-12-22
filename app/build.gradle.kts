@@ -20,8 +20,8 @@ android {
         applicationId = "com.suhareb.su_pad"
         minSdk = 24
         targetSdk = 37
-        versionCode = 103
-        versionName = "1.03"
+        versionCode = 100
+        versionName = "1.00"
 
         // GitHub repository ("owner/name", must be public) that the in-app updater reads releases from.
         // Override with -PupdateRepo=owner/name
@@ -32,6 +32,12 @@ android {
         )
 
         testInstrumentationRunner = "com.suhareb.su_pad.TestRunner"
+
+        // Ship native libraries (ML Kit OCR) for 64-bit ARM phones only. Keeps the APK small;
+        // every phone from the last several years uses this architecture.
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
 
         // Enable per-app language preferences
         androidResources {
