@@ -529,7 +529,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
 
     override fun onDestroyView() {
         // Dismiss the snackbar which is shown for deleted notes
-        flushPendingSave()
+        saveHandler.removeCallbacks(saveRunnable) // pending text was already saved in onStop
         snackbar?.dismiss()
         itemTouchHelper.attachToRecyclerView(null)
         attachmentsAdapter.listener = null

@@ -277,15 +277,21 @@ abstract class AbstractNotesFragment(@LayoutRes resId: Int) : BaseFragment(resId
 
     private var savedLayoutState: android.os.Parcelable? = null
 
+    override fun onStop() {
+        // Remember the list scroll position so it can be restored when the view is recreated.
+        // Must happen here: the view binding is no longer accessible in onDestroyView.
+        if (view != null) {
+            savedLayoutState = recyclerView.layoutManager?.onSaveInstanceState() ?: savedLayoutState
+        }
+        super.onStop()
+    }
+
     override fun onDestroyView() {
         // Bug fix. See the comments at the declaration of destinationChangedListener for more info.
         isListenerSet = false
         findNavController().removeOnDestinationChangedListener(destinationChangedListener)
 
         recyclerAdapter.listener = null
-
-        // Remember the home list scroll position so it can be restored when the view is recreated
-        savedLayoutState = recyclerView.layoutManager?.onSaveInstanceState() ?: savedLayoutState
 
         mainMenu = null
 
