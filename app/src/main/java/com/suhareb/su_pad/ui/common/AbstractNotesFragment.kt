@@ -275,12 +275,17 @@ abstract class AbstractNotesFragment(@LayoutRes resId: Int) : BaseFragment(resId
         postponeEnterTransition(1500L, TimeUnit.MILLISECONDS)
     }
 
+    private var savedLayoutState: android.os.Parcelable? = null
+
     override fun onDestroyView() {
         // Bug fix. See the comments at the declaration of destinationChangedListener for more info.
         isListenerSet = false
         findNavController().removeOnDestinationChangedListener(destinationChangedListener)
 
         recyclerAdapter.listener = null
+
+        // Remember the home list scroll position so it can be restored when the view is recreated
+        savedLayoutState = recyclerView.layoutManager?.onSaveInstanceState() ?: savedLayoutState
 
         mainMenu = null
 
@@ -300,9 +305,23 @@ abstract class AbstractNotesFragment(@LayoutRes resId: Int) : BaseFragment(resId
 
         // Update recycler layout and note order
         recyclerAdapter.isGridMode = data.layoutMode == LayoutMode.GRID
-        recyclerView.layoutManager = when (data.layoutMode) {
-            LayoutMode.LIST -> LinearLayoutManager(requireContext())
-            LayoutMode.GRID -> StaggeredGridLayoutManager(2, StaggeredGridLayoutManager.VERTICAL)
+        val wantGrid = data.layoutMode == LayoutMode.GRID
+        val currentLm = recyclerView.layoutManager
+        // Only replace the layout manager when needed; replacing it resets the scroll position
+        if (currentLm == null || (currentLm is StaggeredGridLayoutManager) != wantGrid) {
+            recyclerView.layoutManager = if (wantGrid) {
+                StaggeredGridLayoutManager(2, StaggeredGridLayoutManager.VERTICAL)
+            } else {
+                LinearLayoutManager(requireContext())
+            }
+            savedLayoutState?.let { state ->
+                try {
+                    recyclerView.layoutManager?.onRestoreInstanceState(state)
+                } catch (_: Exception) {
+                    // State from a different layout manager type; ignore
+                }
+                savedLayoutState = null
+            }
         }
         onLayoutModeChanged()
         onSortMethodChanged()

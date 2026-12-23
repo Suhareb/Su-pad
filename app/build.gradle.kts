@@ -33,7 +33,7 @@ android {
 
         testInstrumentationRunner = "com.suhareb.su_pad.TestRunner"
 
-        // Ship native libraries (ML Kit OCR) for 64-bit ARM phones only. Keeps the APK small;
+        // Ship native libraries (ML Kit and Tesseract OCR) for 64-bit ARM phones only. Keeps the APK small;
         // every phone from the last several years uses this architecture.
         ndk {
             abiFilters += "arm64-v8a"
@@ -239,6 +239,9 @@ dependencies {
 
     // On-device OCR (bundled Latin model, works offline)
     implementation(libs.mlkitTextRecognition)
+
+    // Chinese and Arabic OCR (Tesseract, language data downloaded on first use)
+    implementation(libs.tesseract4android)
 
     // Coil
     implementation(libs.coil)

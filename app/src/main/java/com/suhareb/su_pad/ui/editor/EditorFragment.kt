@@ -100,6 +100,7 @@ import com.suhareb.su_pad.ui.utils.dp
 import com.suhareb.su_pad.ui.utils.getDimensionAttribute
 import com.suhareb.su_pad.ui.utils.getDrawableCompat
 import com.suhareb.su_pad.ui.utils.hideKeyboard
+import com.suhareb.su_pad.ui.utils.showKeyboard
 import com.suhareb.su_pad.ui.utils.liftAppBarOnScroll
 import com.suhareb.su_pad.ui.utils.navigateSafely
 import com.suhareb.su_pad.ui.utils.requestFocusAndKeyboard
@@ -350,7 +351,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
 
         binding.fabChangeMode.setOnClickListener {
             updateEditMode(!model.inEditMode)
-            if (model.inEditMode) requestFocusForFields(true) else view.hideKeyboard()
+            if (model.inEditMode) focusAfterModeSwitch() else view.hideKeyboard()
         }
     }
 
@@ -366,6 +367,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
 
     @Deprecated("Deprecated in Java")
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        flushPendingSave()
         data.note?.let { note ->
             when (item.itemId) {
                 R.id.action_convert_note -> {
@@ -413,7 +415,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
 
                 R.id.action_change_mode -> {
                     updateEditMode(!model.inEditMode)
-                    if (model.inEditMode) requestFocusForFields(true) else view?.hideKeyboard()
+                    if (model.inEditMode) focusAfterModeSwitch() else view?.hideKeyboard()
                     setupMenuItems(note, note.reminders.isNotEmpty())
                 }
 
@@ -492,13 +494,42 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
         return super.onOptionsItemSelected(item)
     }
 
+    private val saveHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var savePending = false
+    private val saveRunnable = Runnable { flushPendingSave() }
+
+    /** Debounced save: avoids copying the whole note and writing to the DB on every keystroke. */
+    private fun scheduleSave() {
+        savePending = true
+        saveHandler.removeCallbacks(saveRunnable)
+        saveHandler.postDelayed(saveRunnable, 400L)
+    }
+
+    private fun flushPendingSave() {
+        saveHandler.removeCallbacks(saveRunnable)
+        if (!savePending) return
+        savePending = false
+        if (view == null) return
+        val b = binding
+        if (data.note == null) return
+        model.setNoteTitle(b.editTextTitle.text.toString().trim())
+        model.setNoteContent(b.editTextContent.text.toString().trim())
+    }
+
+    override fun onStop() {
+        flushPendingSave()
+        super.onStop()
+    }
+
     override fun onPause() {
+        flushPendingSave()
         model.selectedRange = with(binding.editTextContent) { selectionStart to selectionEnd }
         super.onPause()
     }
 
     override fun onDestroyView() {
         // Dismiss the snackbar which is shown for deleted notes
+        flushPendingSave()
         snackbar?.dismiss()
         itemTouchHelper.attachToRecyclerView(null)
         attachmentsAdapter.listener = null
@@ -634,7 +665,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
                     return@doOnTextChanged
                 }
 
-                model.setNoteTitle(text.toString().trim())
+                scheduleSave()
             }
         }
 
@@ -648,7 +679,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
                     return@doOnTextChanged
                 }
 
-                model.setNoteContent(text.toString().trim())
+                scheduleSave()
             }
             setOnFocusChangeListener { _, hasFocus ->
                 contentHasFocus = hasFocus
@@ -1053,7 +1084,30 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
         }
     }
 
+    private var markwonPausedForSize = false
+
+    /** Live highlighting re-parses the whole note per keystroke; pause it for huge notes. */
+    private val sizeGuardWatcher = object : TextWatcher {
+        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+        override fun afterTextChanged(s: android.text.Editable?) {
+            val len = s?.length ?: return
+            val watcher = markwonTextWatcher ?: return
+            val edit = view?.let { binding.editTextContent } ?: return
+            if (!edit.isMarkdownEnabled && !markwonPausedForSize) return
+            if (len > MARKWON_MAX_CHARS && !markwonPausedForSize) {
+                markwonPausedForSize = true
+                // Never modify the watcher list inside a callback
+                edit.post { edit.removeTextChangedListener(watcher) }
+            } else if (len <= MARKWON_MAX_CHARS - 2000 && markwonPausedForSize) {
+                markwonPausedForSize = false
+                edit.post { if (edit.isMarkdownEnabled) edit.addTextChangedListener(watcher) }
+            }
+        }
+    }
+
     private fun setupMarkdown() {
+        binding.editTextContent.addTextChangedListener(sizeGuardWatcher)
         markwonTextWatcher = MarkwonEditorTextWatcher.withPreRender(
             markwonEditor, Executors.newCachedThreadPool(),
             binding.editTextContent
@@ -1062,6 +1116,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
 
     private fun enableMarkdownTextWatcher() = with(binding) {
         if (markwonTextWatcher != null && !editTextContent.isMarkdownEnabled) {
+            markwonPausedForSize = false
             // TextWatcher is created and currently not attached to the EditText, we attach it
             editTextContent.addTextChangedListener(markwonTextWatcher)
 
@@ -1078,7 +1133,8 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
     private fun disableMarkdownTextWatcher() = with(binding) {
         if (markwonTextWatcher != null && editTextContent.isMarkdownEnabled) {
             // TextWatcher is created and currently attached to the EditText, we detach it
-            editTextContent.removeTextChangedListener(markwonTextWatcher)
+            if (!markwonPausedForSize) editTextContent.removeTextChangedListener(markwonTextWatcher)
+            markwonPausedForSize = false
             val text = editTextContent.text.toString()
 
             editTextContent.text?.clearSpans()
@@ -1226,6 +1282,30 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
         onPermissionGranted()
     }
 
+    /**
+     * Called when the user switches from preview to edit mode. If the note is scrolled, the caret
+     * is left alone and the scroll position is kept; at the very top the caret goes to the end.
+     */
+    private fun focusAfterModeSwitch() {
+        val sv = binding.scrollView
+        val savedY = sv.scrollY
+        if (savedY <= 0) {
+            requestFocusForFields(true)
+            return
+        }
+        val edit = binding.editTextContent
+        val restore = { sv.scrollTo(0, savedY) }
+        edit.post {
+            edit.requestFocus()
+            restore()
+            edit.postDelayed({
+                restore()
+                edit.showKeyboard()
+            }, 120)
+            edit.postDelayed({ restore() }, 400)
+        }
+    }
+
     /** Gives the focus to the note body if it is empty */
     private fun requestFocusForFields(forceFocus: Boolean = false) = with(binding) {
         if (data.note?.isEmpty() == true || forceFocus) {
@@ -1234,6 +1314,7 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
     }
 
     private fun updateEditMode(inEditMode: Boolean = model.inEditMode, note: Note? = data.note) = with(binding) {
+        flushPendingSave()
         // If the note is empty the fragment should open in edit mode by default
         val noteHasEmptyContent = hasNoteEmptyContent(note)
 
@@ -1371,5 +1452,6 @@ class EditorFragment : BaseFragment(R.layout.fragment_editor) {
 
     companion object {
         const val MARKDOWN_DIALOG_RESULT = "MARKDOWN_DIALOG_RESULT"
+        private const val MARKWON_MAX_CHARS = 20_000
     }
 }

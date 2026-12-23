@@ -221,6 +221,11 @@ class ExtendedEditText : AppCompatEditText {
             if (textSetAtLeastOnce) {
                 history.add(change)
                 historyIndex++
+                // Cap the history so very long editing sessions don't slow down
+                if (history.size > 500) {
+                    history.removeAt(0)
+                    historyIndex--
+                }
             }
 
             onUndoRedoListener?.listen(canUndo(), canRedo())

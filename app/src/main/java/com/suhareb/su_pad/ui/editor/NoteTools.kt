@@ -19,11 +19,11 @@ import androidx.core.net.toUri
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.suhareb.su_pad.R
 import com.suhareb.su_pad.components.export.NoteExport
+import com.suhareb.su_pad.components.ocr.OcrEngine
+import com.suhareb.su_pad.components.ocr.OcrLanguage
+import com.suhareb.su_pad.components.ocr.OcrResult
 import com.suhareb.su_pad.data.model.Attachment
 import com.suhareb.su_pad.ui.attachments.uri
 import com.suhareb.su_pad.data.model.Note
@@ -346,50 +346,63 @@ class NoteTools(
     private fun scanAttachment(attachment: Attachment, canInsert: Boolean) {
         val ctx = fragment.requireContext()
         val uri = attachment.uri(ctx)
-        val image = uri?.let { runCatching { InputImage.fromFilePath(ctx, it) }.getOrNull() }
-        if (image == null) {
+        if (uri == null) {
             toast(ctx, R.string.msg_ocr_failed)
             return
         }
-        toast(ctx, R.string.msg_ocr_working)
-        TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-            .process(image)
-            .addOnSuccessListener { result ->
-                val frag = fragment.context ?: return@addOnSuccessListener
-                if (result.text.isBlank()) {
-                    toast(frag, R.string.msg_ocr_empty)
-                    return@addOnSuccessListener
-                }
-                val builder = MaterialAlertDialogBuilder(frag)
-                    .setTitle(R.string.tool_ocr_attachment)
-                    .setMessage(result.text)
-                    .setNeutralButton(R.string.tool_copy_text) { _, _ ->
-                        frag.getSystemService<ClipboardManager>()
-                            ?.setPrimaryClip(ClipData.newPlainText("", result.text))
-                        toast(frag, R.string.msg_copied)
-                    }
-                    .setNegativeButton(R.string.action_done, null)
-                if (canInsert) {
-                    builder.setPositiveButton(R.string.ocr_insert) { _, _ -> insertText(result.text) }
-                }
-                builder.show()
-            }
-            .addOnFailureListener { toast(fragment.context ?: return@addOnFailureListener, R.string.msg_ocr_failed) }
+        chooseOcrLanguage(uri, canInsert)
     }
 
-    private fun runOcr(uri: Uri) {
-        val ctx = fragment.context?.applicationContext ?: return
-        val image = runCatching { InputImage.fromFilePath(ctx, uri) }.getOrNull()
-        if (image == null) {
-            toast(ctx, R.string.msg_ocr_failed)
-            return
-        }
-        TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-            .process(image)
-            .addOnSuccessListener { result ->
-                if (result.text.isBlank()) toast(ctx, R.string.msg_ocr_empty) else insertText(result.text)
+    private fun runOcr(uri: Uri) = chooseOcrLanguage(uri, true)
+
+    private fun chooseOcrLanguage(uri: Uri, canInsert: Boolean) {
+        val ctx = fragment.context ?: return
+        val languages = OcrLanguage.entries
+        val labels = languages.map { lang ->
+            val label = ctx.getString(lang.labelRes)
+            if (lang == OcrEngine.lastLanguage(ctx)) "$label  \u2713" else label
+        }.toTypedArray()
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.ocr_choose_language)
+            .setItems(labels) { _, which -> performOcr(uri, languages[which], canInsert) }
+            .setNegativeButton(R.string.action_cancel, null)
+            .show()
+    }
+
+    private fun performOcr(uri: Uri, language: OcrLanguage, canInsert: Boolean) {
+        val ctx = fragment.context ?: return
+        val needsDownload = !OcrEngine.isDataAvailable(ctx, language)
+        val progress = MaterialAlertDialogBuilder(ctx)
+            .setMessage(if (needsDownload) R.string.msg_ocr_downloading else R.string.msg_ocr_working)
+            .setCancelable(false)
+            .show()
+        fragment.lifecycleScope.launch {
+            val result = OcrEngine.recognize(ctx, uri, language)
+            progress.dismiss()
+            val frag = fragment.context ?: return@launch
+            when (result) {
+                is OcrResult.Success -> showOcrResult(frag, result.text, canInsert)
+                OcrResult.Empty -> toast(frag, R.string.msg_ocr_empty)
+                OcrResult.DownloadFailed -> toast(frag, R.string.msg_ocr_download_failed)
+                OcrResult.Failed -> toast(frag, R.string.msg_ocr_failed)
             }
-            .addOnFailureListener { toast(ctx, R.string.msg_ocr_failed) }
+        }
+    }
+
+    private fun showOcrResult(frag: Context, text: String, canInsert: Boolean) {
+        val builder = MaterialAlertDialogBuilder(frag)
+            .setTitle(R.string.tool_ocr_attachment)
+            .setMessage(text)
+            .setNeutralButton(R.string.tool_copy_text) { _, _ ->
+                frag.getSystemService<ClipboardManager>()
+                    ?.setPrimaryClip(ClipData.newPlainText("", text))
+                toast(frag, R.string.msg_copied)
+            }
+            .setNegativeButton(R.string.action_done, null)
+        if (canInsert) {
+            builder.setPositiveButton(R.string.ocr_insert) { _, _ -> insertText(text) }
+        }
+        builder.show()
     }
 
     private fun toast(context: Context, resId: Int) = Toast.makeText(context, resId, Toast.LENGTH_SHORT).show()
