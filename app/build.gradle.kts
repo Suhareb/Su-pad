@@ -97,6 +97,9 @@ android {
         release {
             optimization {
                 enable = true
+                keepRules {
+                    files.add(file("proguard-rules.pro"))
+                }
             }
             isCrunchPngs = false
             if (project.hasProperty("keystore")) {
